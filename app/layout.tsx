@@ -46,6 +46,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  verification: {
+    google: "AR0jOLxSvBjw8frVDSLbB4KFu4gPSIbXu89ldO1gI_s",
+  },
   icons: {
     icon: "/icon.svg",
     apple: "/icon.svg",
