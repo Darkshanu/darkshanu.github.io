@@ -1,0 +1,103 @@
+import type { Metadata, Viewport } from "next";
+import "@/styles/globals.css";
+import {
+  GITHUB_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+  SITE_URL,
+} from "@/lib/siteConfig";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#030712",
+};
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "Darkshanu",
+    "ToolNova",
+    "motion-graphics-skills",
+    "web3-agent-skills",
+    "MCP server",
+    "RK4 spring physics generator",
+    "kinetic typography SVG",
+    "GLSL WebGL2 shader generator",
+    "EVM wallet auditor",
+    "Injective telemetry",
+    "free online developer tools",
+    "JSON formatter",
+    "PDF merge split",
+    "image compressor",
+    "SEO meta tag generator",
+    "AI directory",
+  ],
+  authors: [{ name: "Darkshanu", url: GITHUB_URL }],
+  creator: "Darkshanu",
+  publisher: "Darkshanu",
+  alternates: {
+    canonical: "/",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: SITE_NAME,
+  },
+  openGraph: {
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    type: "website",
+    locale: "en_US",
+    images: [
+      {
+        url: "/og-cover.svg",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — AI, Web3 & Motion Tools`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    images: ["/og-cover.svg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" className="dark">
+      <body className="antialiased pb-20 lg:pb-0">{children}</body>
+    </html>
+  );
+}

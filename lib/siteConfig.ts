@@ -1,0 +1,102 @@
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://darkshanu.github.io"
+).replace(/\/$/, "");
+
+export const SITE_NAME = "Darkshanu × ToolNova";
+export const SITE_TAGLINE = "AI Agent Skills, Web3 & Motion Studio + 40 Free Browser Utilities";
+export const SITE_DESCRIPTION =
+  "Open-source AI Agent Skills, Web3 & Motion Graphics tools by @Darkshanu, plus 40 zero-latency client-side developer, PDF, image, text, SEO, and calculator utilities.";
+
+export const GITHUB_USERNAME = "Darkshanu";
+export const GITHUB_URL = "https://github.com/Darkshanu";
+
+export interface GitHubRepoProject {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  repoUrl: string;
+  liveToolHref?: string;
+  badge: string;
+  stack: string[];
+  featured?: boolean;
+}
+
+export const GITHUB_REPOS: GitHubRepoProject[] = [
+  {
+    id: "motion-graphics-skills",
+    name: "motion-graphics-skills",
+    tagline: "RK4 Physics · Lottie JSON · Kinetic SVG · GLSL Shaders",
+    description:
+      "Open-standard Motion Graphics Agent Skills (SKILL.md) + zero-dependency 7-tool MCP compiler for Claude Code, Cursor, Gemini CLI & Antigravity.",
+    repoUrl: "https://github.com/Darkshanu/motion-graphics-skills",
+    liveToolHref: "/tools/web3-motion/spring-physics-studio/",
+    badge: "v0.1.0 · Trending",
+    stack: ["Python", "MCP", "GLSL", "Lottie", "SVG"],
+    featured: true,
+  },
+  {
+    id: "web3-agent-skills",
+    name: "web3-agent-skills",
+    tagline: "6-Chain EVM Audit · ERC-20 Allowance · Injective Telemetry",
+    description:
+      "Open-standard Web3 Agent Skills (SKILL.md) + zero-dependency MCP Server & CLI for multi-chain wallet audits, ERC-1967/EIP-1167 proxy safety & Injective LCD.",
+    repoUrl: "https://github.com/Darkshanu/web3-agent-skills",
+    liveToolHref: "/tools/web3-motion/evm-wallet-auditor/",
+    badge: "v0.2.0 · Web3",
+    stack: ["Python", "MCP", "Ethereum", "Injective"],
+    featured: true,
+  },
+  {
+    id: "yt-shorts-clipper",
+    name: "yt-shorts-clipper",
+    tagline: "9:16 Vertical Shorts Exporter + Termux Web App",
+    description:
+      "Lightweight Python CLI & Android Termux web studio to download, crop, and export 1080x1920 vertical YouTube Shorts using yt-dlp and FFmpeg.",
+    repoUrl: "https://github.com/Darkshanu/yt-shorts-clipper",
+    badge: "CLI · Termux",
+    stack: ["Python", "FFmpeg", "yt-dlp"],
+  },
+  {
+    id: "ai-rag-knowledge-assistant",
+    name: "ai-rag-knowledge-assistant",
+    tagline: "Local TF-IDF Vector Search + LLM Synthesis",
+    description:
+      "Production-ready Retrieval-Augmented Generation (RAG) assistant with local document chunking and optional Groq/OpenAI orchestration.",
+    repoUrl: "https://github.com/Darkshanu/ai-rag-knowledge-assistant",
+    liveToolHref: "/tools/developer/ai-chat/",
+    badge: "RAG · AI",
+    stack: ["Python", "RAG", "TF-IDF"],
+  },
+  {
+    id: "mcp-web3-agent-starter",
+    name: "mcp-web3-agent-starter",
+    tagline: "Lightweight MCP JSON-RPC 2.0 Web3 Starter",
+    description:
+      "Minimal Model Context Protocol (MCP) stdio agent starter with live EVM balance and gas telemetry endpoints.",
+    repoUrl: "https://github.com/Darkshanu/mcp-web3-agent-starter",
+    liveToolHref: "/tools/web3-motion/evm-wallet-auditor/",
+    badge: "MCP Starter",
+    stack: ["Python", "MCP", "JSON-RPC"],
+  },
+  {
+    id: "autonomous-crypto-alpha-bot",
+    name: "autonomous-crypto-alpha-bot",
+    tagline: "Real-Time CoinGecko Momentum & Telegram Alerts",
+    description:
+      "Autonomous crypto market scanner computing 24h momentum and liquidity alpha scores with automated alerting.",
+    repoUrl: "https://github.com/Darkshanu/autonomous-crypto-alpha-bot",
+    badge: "Crypto Alpha",
+    stack: ["Python", "CoinGecko", "Alerts"],
+  },
+  {
+    id: "decentralized-ai-inference-node",
+    name: "decentralized-ai-inference-node",
+    tagline: "24/7 Injective Mainnet Heartbeat via GitHub Actions",
+    description:
+      "Automated light telemetry & validator node heartbeat runner querying live Injective Mainnet LCD state.",
+    repoUrl: "https://github.com/Darkshanu/decentralized-ai-inference-node",
+    badge: "Injective Node",
+    stack: ["Python", "Injective", "Actions"],
+  },
+];
