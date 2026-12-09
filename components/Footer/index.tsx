@@ -55,7 +55,7 @@ export default function Footer() {
             <span className="text-lg font-bold">Darkshanu<span className="text-blue-500">Hub</span></span>
           </Link>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">
-            Open-source AI Agent Skills, Web3 &amp; Motion tools by @Darkshanu, plus 40 zero-latency client-side developer, PDF, image, and SEO sandboxes.
+            Open-source AI Agent Skills, Web3 &amp; Motion tools by @Darkshanu, plus 27 zero-latency client-side AI, developer, PDF, image, and SEO sandboxes.
           </p>
           <div className="flex items-center gap-3 text-slate-400">
             <a href="https://github.com/Darkshanu" target="_blank" rel="noopener noreferrer" aria-label="Darkshanu on GitHub" className="p-2 rounded-lg glass hover:text-blue-500 transition-colors" data-hoverable><GithubIcon /></a>
@@ -74,7 +74,6 @@ export default function Footer() {
             <li><Link href="/tools/image/" className="hover:text-blue-500 transition-colors">Image Studio</Link></li>
             <li><Link href="/tools/pdf/" className="hover:text-blue-500 transition-colors">PDF Tools</Link></li>
             <li><Link href="/tools/seo/" className="hover:text-blue-500 transition-colors">SEO Generators</Link></li>
-            <li><Link href="/tools/calculator/" className="hover:text-blue-500 transition-colors">Calculators</Link></li>
           </ul>
         </div>
 
