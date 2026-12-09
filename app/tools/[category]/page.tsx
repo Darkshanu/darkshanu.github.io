@@ -87,7 +87,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             href="/#playground"
             className="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:underline"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to All 40 Tools
+            <ArrowLeft className="w-4 h-4" /> Back to All 27 Pro Tools
           </Link>
           <div className="flex items-center gap-2 px-3 py-1 rounded-full glass border border-blue-500/20 w-fit text-[11px] font-bold text-cyan-300 uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5" /> {tools.length} Client-Side Sandboxes
