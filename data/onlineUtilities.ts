@@ -3,17 +3,15 @@ export interface UtilityTool {
   name: string;
   category:
     | "Web3 & Motion"
+    | "Developer Tools"
     | "Image Tools"
     | "PDF Tools"
     | "Text Tools"
-    | "Developer Tools"
-    | "Calculators"
-    | "SEO Tools"
-    | "Converters";
+    | "SEO Tools";
   description: string;
   icon: string;
-  slug: string; // The URL slug
-  categorySlug: string; // The URL category slug
+  slug: string;
+  categorySlug: string;
 }
 
 export const onlineUtilities: UtilityTool[] = [
@@ -64,7 +62,7 @@ export const onlineUtilities: UtilityTool[] = [
     categorySlug: "web3-motion"
   },
 
-  // Developer Tools
+  // Developer & AI Tools
   {
     id: "prompt-token-estimator",
     name: "AI Prompt & Token Cost Estimator",
@@ -90,42 +88,6 @@ export const onlineUtilities: UtilityTool[] = [
     description: "Interactive AI Chat assistant powered by Groq API. Secure client-side execution, no data leaves your browser.",
     icon: "Braces",
     slug: "ai-chat",
-    categorySlug: "developer"
-  },
-  {
-    id: "password-generator",
-    name: "Password Generator",
-    category: "Developer Tools",
-    description: "Generate highly secure cryptographically random passwords with customizable parameters.",
-    icon: "ShieldAlert",
-    slug: "password-generator",
-    categorySlug: "developer"
-  },
-  {
-    id: "password-strength",
-    name: "Password Strength Checker",
-    category: "Developer Tools",
-    description: "Evaluate password complexity, check entropy bits, and review strength classification metrics.",
-    icon: "ShieldAlert",
-    slug: "password-strength",
-    categorySlug: "developer"
-  },
-  {
-    id: "pin-generator",
-    name: "PIN Generator",
-    category: "Developer Tools",
-    description: "Generate secure random numeric PIN codes of custom lengths locally.",
-    icon: "Key",
-    slug: "pin-generator",
-    categorySlug: "developer"
-  },
-  {
-    id: "uuid-generator",
-    name: "UUID v4 Generator",
-    category: "Developer Tools",
-    description: "Generate RFC4122 v4 UUID identifiers locally in single or batch modes.",
-    icon: "Braces",
-    slug: "uuid-generator",
     categorySlug: "developer"
   },
   {
@@ -173,91 +135,26 @@ export const onlineUtilities: UtilityTool[] = [
     slug: "html-encoder-decoder",
     categorySlug: "developer"
   },
-
-  // Text Tools
   {
-    id: "word-counter",
-    name: "Word & Character Counter",
-    category: "Text Tools",
-    description: "Count words, characters, sentences, paragraphs, and reading time in real-time.",
-    icon: "FileText",
-    slug: "word-counter",
-    categorySlug: "text"
+    id: "uuid-generator",
+    name: "UUID v4 Generator",
+    category: "Developer Tools",
+    description: "Generate RFC4122 v4 UUID identifiers locally in single or batch modes.",
+    icon: "Braces",
+    slug: "uuid-generator",
+    categorySlug: "developer"
   },
   {
-    id: "case-converter",
-    name: "Case Converter Utility",
-    category: "Text Tools",
-    description: "Convert textual case formats between UPPERCASE, lowercase, Title Case, and camelCase.",
-    icon: "Type",
-    slug: "case-converter",
-    categorySlug: "text"
-  },
-  {
-    id: "lorem-ipsum",
-    name: "Lorem Ipsum Generator",
-    category: "Text Tools",
-    description: "Generate custom paragraphs of standard dummy Lorem Ipsum text for layouts.",
-    icon: "FileText",
-    slug: "lorem-ipsum",
-    categorySlug: "text"
-  },
-  {
-    id: "diff-checker",
-    name: "Text Diff Checker",
-    category: "Text Tools",
-    description: "Compare two text inputs side-by-side to detect character discrepancies and lengths.",
-    icon: "Type",
-    slug: "diff-checker",
-    categorySlug: "text"
-  },
-  {
-    id: "text-reverser",
-    name: "Text Reverser",
-    category: "Text Tools",
-    description: "Reverse your string characters or word sequences instantly.",
-    icon: "Type",
-    slug: "text-reverser",
-    categorySlug: "text"
-  },
-  {
-    id: "remove-spaces",
-    name: "Remove Extra Spaces",
-    category: "Text Tools",
-    description: "Clean spacing: trim edges, collapse spaces, or remove all whitespaces.",
-    icon: "Type",
-    slug: "remove-spaces",
-    categorySlug: "text"
-  },
-  {
-    id: "duplicate-remover",
-    name: "Duplicate Line Remover",
-    category: "Text Tools",
-    description: "Clean list data by filtering and purging duplicate rows client-side.",
-    icon: "FileText",
-    slug: "duplicate-remover",
-    categorySlug: "text"
-  },
-  {
-    id: "slug-generator",
-    name: "SEO Slug Generator",
-    category: "Text Tools",
-    description: "Transform headlines or article titles into URL-compliant lowercase hyphenated paths.",
-    icon: "Type",
-    slug: "slug-generator",
-    categorySlug: "text"
+    id: "password-generator",
+    name: "Password Generator",
+    category: "Developer Tools",
+    description: "Generate highly secure cryptographically random passwords with customizable parameters.",
+    icon: "ShieldAlert",
+    slug: "password-generator",
+    categorySlug: "developer"
   },
 
   // Image Tools
-  {
-    id: "color-gradient",
-    name: "Gradient & Color Designer",
-    category: "Image Tools",
-    description: "Create linear gradients, pick matching colors, and grab raw CSS copy codes.",
-    icon: "Palette",
-    slug: "color-gradient",
-    categorySlug: "image"
-  },
   {
     id: "image-compressor",
     name: "Client Image Compressor",
@@ -265,15 +162,6 @@ export const onlineUtilities: UtilityTool[] = [
     description: "Compress and resize JPG, PNG, and WebP images locally inside your browser.",
     icon: "Palette",
     slug: "image-compressor",
-    categorySlug: "image"
-  },
-  {
-    id: "image-transform",
-    name: "Image Rotate & Flip",
-    category: "Image Tools",
-    description: "Rotate and flip images horizontally or vertically client-side using canvas.",
-    icon: "Palette",
-    slug: "image-transform",
     categorySlug: "image"
   },
   {
@@ -285,8 +173,26 @@ export const onlineUtilities: UtilityTool[] = [
     slug: "image-format",
     categorySlug: "image"
   },
+  {
+    id: "color-gradient",
+    name: "Gradient & Color Designer",
+    category: "Image Tools",
+    description: "Create linear gradients, pick matching colors, and grab raw CSS copy codes.",
+    icon: "Palette",
+    slug: "color-gradient",
+    categorySlug: "image"
+  },
 
   // PDF Tools
+  {
+    id: "pdf-merge-split",
+    name: "PDF Merge & Split",
+    category: "PDF Tools",
+    description: "Combine multiple PDF files, or split custom ranges locally inside the browser.",
+    icon: "FileText",
+    slug: "pdf-merge-split",
+    categorySlug: "pdf"
+  },
   {
     id: "pdf-metadata",
     name: "PDF Metadata Viewer",
@@ -305,14 +211,43 @@ export const onlineUtilities: UtilityTool[] = [
     slug: "text-to-pdf",
     categorySlug: "pdf"
   },
+
+  // Text Tools
   {
-    id: "pdf-merge-split",
-    name: "PDF Merge & Split",
-    category: "PDF Tools",
-    description: "Combine multiple PDF files, or split custom ranges locally inside the browser.",
+    id: "word-counter",
+    name: "Word & Character Counter",
+    category: "Text Tools",
+    description: "Count words, characters, sentences, paragraphs, and reading time in real-time.",
     icon: "FileText",
-    slug: "pdf-merge-split",
-    categorySlug: "pdf"
+    slug: "word-counter",
+    categorySlug: "text"
+  },
+  {
+    id: "diff-checker",
+    name: "Text Diff Checker",
+    category: "Text Tools",
+    description: "Compare two text inputs side-by-side to detect character discrepancies and lengths.",
+    icon: "Type",
+    slug: "diff-checker",
+    categorySlug: "text"
+  },
+  {
+    id: "case-converter",
+    name: "Case Converter Utility",
+    category: "Text Tools",
+    description: "Convert textual case formats between UPPERCASE, lowercase, Title Case, and camelCase.",
+    icon: "Type",
+    slug: "case-converter",
+    categorySlug: "text"
+  },
+  {
+    id: "slug-generator",
+    name: "SEO Slug Generator",
+    category: "Text Tools",
+    description: "Transform headlines or article titles into URL-compliant lowercase hyphenated paths.",
+    icon: "Type",
+    slug: "slug-generator",
+    categorySlug: "text"
   },
 
   // SEO Tools
@@ -333,101 +268,14 @@ export const onlineUtilities: UtilityTool[] = [
     icon: "Type",
     slug: "robots-generator",
     categorySlug: "seo"
-  },
-
-  // Calculators
-  {
-    id: "bmi-calculator",
-    name: "BMI Calculator",
-    category: "Calculators",
-    description: "Calculate your Body Mass Index (BMI) using metric/imperial ratios and check classification.",
-    icon: "Calculator",
-    slug: "bmi-calculator",
-    categorySlug: "calculator"
-  },
-  {
-    id: "emi-calculator",
-    name: "EMI Loan Calculator",
-    category: "Calculators",
-    description: "Compute Monthly Installments (EMI) and total interest payable on loans.",
-    icon: "Calculator",
-    slug: "emi-calculator",
-    categorySlug: "calculator"
-  },
-  {
-    id: "gst-calculator",
-    name: "GST & Tax Calculator",
-    category: "Calculators",
-    description: "Compute net price, gross invoices, and tax values by adding or removing GST.",
-    icon: "Calculator",
-    slug: "gst-calculator",
-    categorySlug: "calculator"
-  },
-  {
-    id: "age-calculator",
-    name: "Age Calculator",
-    category: "Calculators",
-    description: "Determine your exact age in years, months, and days from date of birth.",
-    icon: "Calculator",
-    slug: "age-calculator",
-    categorySlug: "calculator"
-  },
-  {
-    id: "percentage-calculator",
-    name: "Percentage Calculator",
-    category: "Calculators",
-    description: "Find what amount corresponds to X% of Y, or calculate percentage fractions.",
-    icon: "Calculator",
-    slug: "percentage-calculator",
-    categorySlug: "calculator"
-  },
-  {
-    id: "discount-calculator",
-    name: "Discount Calculator",
-    category: "Calculators",
-    description: "Determine total savings, price after discounts, and final sales tax values.",
-    icon: "Calculator",
-    slug: "discount-calculator",
-    categorySlug: "calculator"
-  },
-  {
-    id: "sip-calculator",
-    name: "SIP Compounding Calculator",
-    category: "Calculators",
-    description: "Compute future maturity values and total capital interest gains on investments.",
-    icon: "Calculator",
-    slug: "sip-calculator",
-    categorySlug: "calculator"
-  },
-
-  // Converters
-  {
-    id: "unit-converter",
-    name: "Unit Metric Converter",
-    category: "Converters",
-    description: "Convert length, weight, speed, and temperature dimensions client-side instantly.",
-    icon: "RefreshCw",
-    slug: "unit-converter",
-    categorySlug: "converter"
-  },
-  {
-    id: "currency-converter",
-    name: "Currency Simulator",
-    category: "Converters",
-    description: "Simulate global currency conversions locally using static exchange rates.",
-    icon: "RefreshCw",
-    slug: "currency-converter",
-    categorySlug: "converter"
   }
 ];
 
 export const utilityCategories = [
   "Web3 & Motion",
   "Developer Tools",
-  "Text Tools",
   "Image Tools",
   "PDF Tools",
-  "SEO Tools",
-  "Calculators",
-  "Converters"
+  "Text Tools",
+  "SEO Tools"
 ];
