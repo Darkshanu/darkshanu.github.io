@@ -19,6 +19,15 @@ export interface UtilityTool {
 export const onlineUtilities: UtilityTool[] = [
   // Web3 & Motion Tools (Powered by @Darkshanu Open-Source Repos)
   {
+    id: "ai-video-studio",
+    name: "Hybrid AI Video & Motion Studio",
+    category: "Web3 & Motion",
+    description: "Seedance-style multi-shot timeline, reference images, camera keyframes, BPM beat sync & .webm export + Wan/LTX AI bridge.",
+    icon: "Sparkles",
+    slug: "ai-video-studio",
+    categorySlug: "web3-motion"
+  },
+  {
     id: "spring-physics-studio",
     name: "RK4 Spring Physics & CSS linear() Studio",
     category: "Web3 & Motion",
