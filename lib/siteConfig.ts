@@ -3,9 +3,9 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "Darkshanu × ToolNova";
-export const SITE_TAGLINE = "AI Agent Skills, Web3 & Motion Studio + 40 Free Browser Utilities";
+export const SITE_TAGLINE = "AI Agent Skills, Web3 & Motion Studio + 27 Pro Browser Tools";
 export const SITE_DESCRIPTION =
-  "Open-source AI Agent Skills, Web3 & Motion Graphics tools by @Darkshanu, plus 40 zero-latency client-side developer, PDF, image, text, SEO, and calculator utilities.";
+  "Open-source AI Agent Skills, Seedance-style Web3 & Motion Studio tools by @Darkshanu, plus 27 fast client-side AI, developer, PDF, image, and SEO utilities.";
 
 export const GITHUB_USERNAME = "Darkshanu";
 export const GITHUB_URL = "https://github.com/Darkshanu";
