@@ -79,7 +79,7 @@ export default function Home() {
         name: "Do I need to sign up or create an account to use the utilities?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "No registration is required. Every developer, Web3, motion, PDF, image, SEO, and calculator tool runs instantly in-browser.",
+          text: "No registration is required. Every AI, Web3, motion, developer, PDF, image, text, and SEO tool runs instantly in-browser.",
         },
       },
     ],
