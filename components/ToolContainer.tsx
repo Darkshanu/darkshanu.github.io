@@ -61,6 +61,8 @@ import SpringPhysicsTool from "@/tools/developer/SpringPhysicsTool";
 import KineticSvgTool from "@/tools/developer/KineticSvgTool";
 import ShaderBackdropTool from "@/tools/developer/ShaderBackdropTool";
 import Web3WalletAuditTool from "@/tools/developer/Web3WalletAuditTool";
+import PromptTokenEstimator from "@/tools/developer/PromptTokenEstimator";
+import RagChunkerTool from "@/tools/developer/RagChunkerTool";
 
 const toolComponents: Record<string, React.ComponentType> = {
   "color-gradient": ColorGradient,
@@ -110,6 +112,8 @@ const toolComponents: Record<string, React.ComponentType> = {
   "kinetic-svg-generator": KineticSvgTool,
   "shader-backdrop-lab": ShaderBackdropTool,
   "evm-wallet-auditor": Web3WalletAuditTool,
+  "prompt-token-estimator": PromptTokenEstimator,
+  "rag-chunker": RagChunkerTool,
 };
 
 interface ToolContainerProps {
