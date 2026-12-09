@@ -16,7 +16,6 @@ import { getFavoriteToolSlugs, recordRecentTool, toggleFavoriteTool } from "@/li
 // Import all tools
 import ColorGradient from "@/tools/image/ColorGradient";
 import ImageCompressor from "@/tools/image/ImageCompressor";
-import ImageTransform from "@/tools/image/ImageTransform";
 import ImageFormatConverter from "@/tools/image/ImageFormatConverter";
 
 import PdfMetadataViewer from "@/tools/pdf/PdfMetadataViewer";
@@ -25,11 +24,7 @@ import PdfMergeSplit from "@/tools/pdf/PdfMergeSplit";
 
 import WordCounter from "@/tools/text/WordCounter";
 import CaseConverter from "@/tools/text/CaseConverter";
-import LoremIpsum from "@/tools/text/LoremIpsum";
 import DiffChecker from "@/tools/text/DiffChecker";
-import TextReverser from "@/tools/text/TextReverser";
-import RemoveSpaces from "@/tools/text/RemoveSpaces";
-import DuplicateRemover from "@/tools/text/DuplicateRemover";
 import SlugGenerator from "@/tools/text/SlugGenerator";
 
 import MetaTagGenerator from "@/tools/seo/MetaTagGenerator";
@@ -37,25 +32,12 @@ import RobotsGenerator from "@/tools/seo/RobotsGenerator";
 
 import AiChatAssistant from "@/tools/developer/AiChatAssistant";
 import PasswordGenerator from "@/tools/developer/PasswordGenerator";
-import PasswordStrength from "@/tools/developer/PasswordStrength";
-import PinGenerator from "@/tools/developer/PinGenerator";
 import UuidGenerator from "@/tools/developer/UuidGenerator";
 import JsonFormatter from "@/tools/developer/JsonFormatter";
 import Base64Converter from "@/tools/developer/Base64Converter";
 import HashGenerator from "@/tools/developer/HashGenerator";
 import UrlEncoderDecoder from "@/tools/developer/UrlEncoderDecoder";
 import HtmlEncoderDecoder from "@/tools/developer/HtmlEncoderDecoder";
-
-import BmiCalculator from "@/tools/calculator/BmiCalculator";
-import EmiCalculator from "@/tools/calculator/EmiCalculator";
-import GstCalculator from "@/tools/calculator/GstCalculator";
-import AgeCalculator from "@/tools/calculator/AgeCalculator";
-import PercentageCalculator from "@/tools/calculator/PercentageCalculator";
-import DiscountCalculator from "@/tools/calculator/DiscountCalculator";
-import SipCalculator from "@/tools/calculator/SipCalculator";
-
-import UnitConverter from "@/tools/calculator/UnitConverter";
-import CurrencyConverter from "@/tools/calculator/CurrencyConverter";
 
 import SpringPhysicsTool from "@/tools/developer/SpringPhysicsTool";
 import KineticSvgTool from "@/tools/developer/KineticSvgTool";
@@ -68,7 +50,6 @@ import AiVideoStudioTool from "@/tools/developer/AiVideoStudioTool";
 const toolComponents: Record<string, React.ComponentType> = {
   "color-gradient": ColorGradient,
   "image-compressor": ImageCompressor,
-  "image-transform": ImageTransform,
   "image-format": ImageFormatConverter,
 
   "pdf-metadata": PdfMetadataViewer,
@@ -77,11 +58,7 @@ const toolComponents: Record<string, React.ComponentType> = {
 
   "word-counter": WordCounter,
   "case-converter": CaseConverter,
-  "lorem-ipsum": LoremIpsum,
   "diff-checker": DiffChecker,
-  "text-reverser": TextReverser,
-  "remove-spaces": RemoveSpaces,
-  "duplicate-remover": DuplicateRemover,
   "slug-generator": SlugGenerator,
 
   "meta-generator": MetaTagGenerator,
@@ -89,25 +66,12 @@ const toolComponents: Record<string, React.ComponentType> = {
 
   "ai-chat": AiChatAssistant,
   "password-generator": PasswordGenerator,
-  "password-strength": PasswordStrength,
-  "pin-generator": PinGenerator,
   "uuid-generator": UuidGenerator,
   "json-formatter": JsonFormatter,
   "base64-converter": Base64Converter,
   "hash-generator": HashGenerator,
   "url-encoder-decoder": UrlEncoderDecoder,
   "html-encoder-decoder": HtmlEncoderDecoder,
-
-  "bmi-calculator": BmiCalculator,
-  "emi-calculator": EmiCalculator,
-  "gst-calculator": GstCalculator,
-  "age-calculator": AgeCalculator,
-  "percentage-calculator": PercentageCalculator,
-  "discount-calculator": DiscountCalculator,
-  "sip-calculator": SipCalculator,
-
-  "unit-converter": UnitConverter,
-  "currency-converter": CurrencyConverter,
 
   "spring-physics-studio": SpringPhysicsTool,
   "kinetic-svg-generator": KineticSvgTool,
