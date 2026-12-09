@@ -63,6 +63,7 @@ import ShaderBackdropTool from "@/tools/developer/ShaderBackdropTool";
 import Web3WalletAuditTool from "@/tools/developer/Web3WalletAuditTool";
 import PromptTokenEstimator from "@/tools/developer/PromptTokenEstimator";
 import RagChunkerTool from "@/tools/developer/RagChunkerTool";
+import AiVideoStudioTool from "@/tools/developer/AiVideoStudioTool";
 
 const toolComponents: Record<string, React.ComponentType> = {
   "color-gradient": ColorGradient,
@@ -114,6 +115,7 @@ const toolComponents: Record<string, React.ComponentType> = {
   "evm-wallet-auditor": Web3WalletAuditTool,
   "prompt-token-estimator": PromptTokenEstimator,
   "rag-chunker": RagChunkerTool,
+  "ai-video-studio": AiVideoStudioTool,
 };
 
 interface ToolContainerProps {
