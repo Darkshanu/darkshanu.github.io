@@ -78,7 +78,7 @@ export default function Navbar() {
   const navLinks = [
     { name: "Home", href: "/" },
     { name: "Web3 & Motion", href: "/tools/web3-motion/" },
-    { name: "All 40 Tools", href: "/#playground" },
+    { name: "All 27 Tools", href: "/#playground" },
     { name: "GitHub Repos", href: "/#developer-resources" },
     { name: "AI Directory", href: "/#ai-directory" },
     { name: "FAQ", href: "/#faq" }
@@ -292,7 +292,7 @@ export default function Navbar() {
 
                     <p className="text-xs text-slate-400 mb-2 uppercase tracking-wider font-bold">Suggested Searches</p>
                     <div className="flex flex-wrap gap-2">
-                      {["Password", "JSON Formatter", "BMI Calculator", "Word Counter", "Robots.txt", "PDF"].map((item) => (
+                      {["AI Video Studio", "Spring Physics", "EVM Audit", "JSON Formatter", "PDF Merge", "Robots.txt"].map((item) => (
                         <button
                           key={item}
                           onClick={() => {
