@@ -57,6 +57,24 @@ export const onlineUtilities: UtilityTool[] = [
 
   // Developer Tools
   {
+    id: "prompt-token-estimator",
+    name: "AI Prompt & Token Cost Estimator",
+    category: "Developer Tools",
+    description: "Estimate LLM input tokens, daily/monthly API spend across Gemini, Claude, GPT-4o, and Llama models locally.",
+    icon: "Braces",
+    slug: "prompt-token-estimator",
+    categorySlug: "developer"
+  },
+  {
+    id: "rag-chunker",
+    name: "AI RAG Chunker & Search Lab",
+    category: "Developer Tools",
+    description: "Split knowledge base text into overlapping chunks and test lexical retrieval scores client-side.",
+    icon: "Braces",
+    slug: "rag-chunker",
+    categorySlug: "developer"
+  },
+  {
     id: "ai-chat",
     name: "AI Chat Assistant",
     category: "Developer Tools",
