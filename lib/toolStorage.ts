@@ -7,6 +7,7 @@ const FAVORITES_KEY = "toolnova-favorite-tools";
 const MAX_RECENT = 6;
 
 export const POPULAR_TOOL_SLUGS = [
+  "ai-video-studio",
   "spring-physics-studio",
   "evm-wallet-auditor",
   "kinetic-svg-generator",
@@ -14,7 +15,6 @@ export const POPULAR_TOOL_SLUGS = [
   "ai-chat",
   "image-compressor",
   "pdf-merge-split",
-  "json-formatter",
 ];
 
 function readSlugList(key: string): string[] {
