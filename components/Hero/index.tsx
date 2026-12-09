@@ -71,7 +71,7 @@ export default function Hero() {
           >
             <Sparkles className="w-4 h-4 text-cyan-400 animate-pulse" />
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-cyan-300">
-              @Darkshanu Open-Source Studio &middot; 40+ Free Sandboxes
+              @Darkshanu Open-Source Studio &middot; 27 Pro Sandboxes
             </span>
           </motion.div>
 
@@ -87,7 +87,7 @@ export default function Hero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.5 }}
             >
-              Run 40 zero-latency browser utilities &mdash; RK4 spring physics, kinetic SVGs, GLSL shaders, EVM &amp; Injective wallet audits, PDF, image, and SEO tools &mdash; alongside @Darkshanu&apos;s open-source MCP Agent Skills.
+              Run 27 zero-latency browser utilities &mdash; Hybrid AI Video Studio, RK4 spring physics, kinetic SVGs, GLSL shaders, EVM &amp; Injective wallet audits, PDF, image, and SEO tools &mdash; alongside @Darkshanu&apos;s open-source MCP Agent Skills.
             </motion.p>
           </div>
 
@@ -103,7 +103,7 @@ export default function Hero() {
               <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within/search:text-blue-500 transition-colors" />
               <input
                 type="text"
-                placeholder="Search 40+ tools... (Spring, EVM, PDF, JSON, SEO)"
+                placeholder="Search 27 pro tools... (Video, Spring, EVM, PDF, JSON)"
                 className="w-full pl-12 sm:pl-14 pr-24 py-4 sm:py-5 rounded-2xl glass border border-blue-500/15 bg-transparent text-[var(--color-text-primary)] placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 text-base sm:text-sm transition-all"
                 value={searchVal}
                 onChange={(e) => setSearchVal(e.target.value)}
@@ -169,7 +169,7 @@ export default function Hero() {
           >
             <a href="#playground" className="flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-black/5 dark:hover:bg-white/10 text-xs font-semibold border border-blue-500/10 transition-all" data-hoverable>
               <Wrench className="w-4 h-4 text-blue-500" />
-              Open 35+ Free Sandboxes
+              Open 27 Pro Sandboxes
             </a>
             <a href="#ai-directory" className="flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-black/5 dark:hover:bg-white/10 text-xs font-semibold border border-blue-500/10 transition-all" data-hoverable>
               <Cpu className="w-4 h-4 text-indigo-500" />
