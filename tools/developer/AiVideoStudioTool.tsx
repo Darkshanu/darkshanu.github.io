@@ -11,15 +11,11 @@ import {
   ImagePlus,
   Music,
   Sparkles,
-  Cpu,
-  AlertTriangle,
   CheckCircle2,
   Captions,
   Volume2,
   VolumeX,
   Copy,
-  ChevronDown,
-  ChevronUp,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -38,12 +34,6 @@ import {
 } from "@/lib/videoAgentEngine";
 import { ASPECT_MAP, drawSceneFrame } from "@/lib/videoCanvasRenderer";
 import { startSynthSoundtrack } from "@/lib/videoAudioSynth";
-
-const OPEN_VIDEO_MODELS = [
-  { id: "Wan-AI/Wan2.1-T2V-14B", label: "Alibaba Wan 2.1 Cinema (14B)" },
-  { id: "Lightricks/LTX-Video", label: "LTX-Video Fast Diffusion" },
-  { id: "THUDM/CogVideoX-5b", label: "CogVideoX-5B Cinema" },
-];
 
 const DEFAULT_PROMPT = "A futuristic samurai walking through neon rain in neo-Tokyo searching for lost memory";
 
@@ -81,21 +71,6 @@ export default function AiVideoStudioTool() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
-
-  // Optional Advanced Custom Engine Drawer (tucked away)
-  const [showAdvancedDrawer, setShowAdvancedDrawer] = useState(false);
-  const [llmEndpoint, setLlmEndpoint] = useState("https://api.groq.com/openai/v1/chat/completions");
-  const [llmModel, setLlmModel] = useState("llama-3.3-70b-versatile");
-  const [llmApiKey, setLlmApiKey] = useState("");
-  const [aiPrompt, setAiPrompt] = useState(
-    "Cinematic neon cyberpunk drone shot over Tokyo rain, 4k anamorphic"
-  );
-  const [aiModel, setAiModel] = useState(OPEN_VIDEO_MODELS[0].id);
-  const [hfToken, setHfToken] = useState("");
-  const [customEndpoint, setCustomEndpoint] = useState("");
-  const [aiVideoUrl, setAiVideoUrl] = useState<string | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
 
   const totalDuration = useMemo(
     () => scenes.reduce((acc, s) => acc + Math.max(1, s.durationSec), 0),
@@ -253,18 +228,13 @@ export default function AiVideoStudioTool() {
     setAgentStatus("Step 1/2: Writing multi-shot cinema script & captions...");
 
     try {
-      const { scenes: draftedScenes, engineUsed } = await generateStoryboardAuto(
-        {
-          prompt: activePrompt,
-          format: activeFormat,
-          targetDurationSec: targetDuration,
-          mood: activeMood,
-          cinemaStyle: activeStyle,
-        },
-        llmApiKey.trim()
-          ? { endpointUrl: llmEndpoint, apiKey: llmApiKey, model: llmModel }
-          : undefined
-      );
+      const { scenes: draftedScenes, engineUsed } = await generateStoryboardAuto({
+        prompt: activePrompt,
+        format: activeFormat,
+        targetDurationSec: targetDuration,
+        mood: activeMood,
+        cinemaStyle: activeStyle,
+      });
 
       setScenes(draftedScenes);
       setSelectedId(draftedScenes[0].id);
@@ -469,35 +439,6 @@ export default function AiVideoStudioTool() {
     } finally {
       if (synth) await synth.stop();
       setIsExporting(false);
-    }
-  };
-
-  const generateOpenAiVideoClip = async () => {
-    setAiError(null);
-    const endpoint = customEndpoint.trim() || `https://api-inference.huggingface.co/models/${aiModel}`;
-    if (!customEndpoint.trim() && !hfToken.trim()) {
-      setAiError("Enter a custom inference URL or token to invoke direct video diffusion.");
-      return;
-    }
-    setAiLoading(true);
-    try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (hfToken.trim()) headers.Authorization = `Bearer ${hfToken.trim()}`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ inputs: aiPrompt }),
-      });
-      if (!res.ok) {
-        const msg = await res.text();
-        throw new Error(`API ${res.status}: ${msg.slice(0, 160)}`);
-      }
-      const blob = await res.blob();
-      setAiVideoUrl(URL.createObjectURL(blob));
-    } catch (e) {
-      setAiError(e instanceof Error ? e.message : "AI generation request failed.");
-    } finally {
-      setAiLoading(false);
     }
   };
 
@@ -944,106 +885,6 @@ export default function AiVideoStudioTool() {
               </div>
             </div>
           )}
-
-          {/* Collapsible Advanced Custom Engine Drawer (hidden by default) */}
-          <div className="glass rounded-2xl border border-white/10 overflow-hidden">
-            <button
-              onClick={() => setShowAdvancedDrawer((v) => !v)}
-              className="w-full px-4 py-3 flex items-center justify-between text-[11px] font-semibold text-white/60 hover:text-white"
-            >
-              <span className="flex items-center gap-2">
-                <Cpu className="w-3.5 h-3.5" />
-                Advanced: Custom GPU / Open-Weights Diffusion Node (Optional)
-              </span>
-              {showAdvancedDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-
-            {showAdvancedDrawer && (
-              <div className="px-5 pb-5 space-y-4 border-t border-white/10 pt-4">
-                <div className="space-y-2">
-                  <div className="text-[11px] font-bold text-white/75">Custom Script LLM Endpoint</div>
-                  <div className="grid sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      value={llmEndpoint}
-                      onChange={(e) => setLlmEndpoint(e.target.value)}
-                      placeholder="OpenAI-compatible URL"
-                      className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="text"
-                      value={llmModel}
-                      onChange={(e) => setLlmModel(e.target.value)}
-                      placeholder="Model ID"
-                      className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="password"
-                      value={llmApiKey}
-                      onChange={(e) => setLlmApiKey(e.target.value)}
-                      placeholder="Optional API Key"
-                      className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-white/10">
-                  <div className="text-[11px] font-bold text-white/75">
-                    Custom Video Diffusion Bridge (Wan 2.1 / LTX-Video / CogVideoX)
-                  </div>
-                  <textarea
-                    rows={2}
-                    value={aiPrompt}
-                    onChange={(e) => setAiPrompt(e.target.value)}
-                    className="w-full rounded-xl bg-black/40 border border-white/10 p-3 text-xs text-white"
-                  />
-                  <div className="grid sm:grid-cols-3 gap-2">
-                    <select
-                      value={aiModel}
-                      onChange={(e) => setAiModel(e.target.value)}
-                      className="rounded-xl bg-black/50 border border-white/10 p-2.5 text-xs text-white"
-                    >
-                      {OPEN_VIDEO_MODELS.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="password"
-                      value={hfToken}
-                      onChange={(e) => setHfToken(e.target.value)}
-                      placeholder="HF Token (hf_...)"
-                      className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="text"
-                      value={customEndpoint}
-                      onChange={(e) => setCustomEndpoint(e.target.value)}
-                      placeholder="Colab / ComfyUI URL"
-                      className="rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <button
-                    onClick={generateOpenAiVideoClip}
-                    disabled={aiLoading}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {aiLoading ? "Generating Clip..." : "Generate Diffusion Clip"}
-                  </button>
-                  {aiError && (
-                    <div className="text-xs text-amber-300 flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" /> {aiError}
-                    </div>
-                  )}
-                  {aiVideoUrl && (
-                    <video src={aiVideoUrl} controls className="w-full rounded-xl border border-white/10 mt-2" />
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>
