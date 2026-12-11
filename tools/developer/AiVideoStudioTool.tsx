@@ -49,6 +49,7 @@ export default function AiVideoStudioTool() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const lastSpokenSceneRef = useRef<string | null>(null);
+  const timeCursorRef = useRef<number>(0);
 
   // 1-Prompt Agent state
   const [agentPrompt, setAgentPrompt] = useState(DEFAULT_PROMPT);
@@ -137,25 +138,14 @@ export default function AiVideoStudioTool() {
 
   useEffect(() => () => stopSpeech(), [stopSpeech]);
 
-  // Live preview render loop
+  // Live preview render loop (uses timeCursorRef so RAF never restarts on every frame)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let raf = 0;
-    let lastTs = performance.now();
-    let tCursor = currentTime;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - lastTs) / 1000);
-      lastTs = now;
-      if (isPlaying && !isExporting) {
-        tCursor = (tCursor + dt) % Math.max(0.5, totalDuration);
-        setCurrentTime(tCursor);
-      }
-      const timeNow = isPlaying ? tCursor : currentTime;
+    const renderAt = (timeNow: number) => {
       const { scene, sceneIndex, localTime } = resolveSceneAtTime(timeNow);
       drawSceneFrame({
         ctx,
@@ -169,37 +159,65 @@ export default function AiVideoStudioTool() {
         bpm,
         imgCache: imgCacheRef.current,
       });
-      if (isPlaying && !isExporting) {
-        raf = requestAnimationFrame(tick);
-      }
     };
 
-    if (isPlaying && !isExporting) {
-      raf = requestAnimationFrame(tick);
-    } else {
-      const { scene, sceneIndex, localTime } = resolveSceneAtTime(currentTime);
-      drawSceneFrame({
-        ctx,
-        w: dims.w,
-        h: dims.h,
-        scene,
-        scenes,
-        sceneIndex,
-        localTime,
-        globalTime: currentTime,
-        bpm,
-        imgCache: imgCacheRef.current,
-      });
+    renderAt(timeCursorRef.current);
+
+    if (!isPlaying || isExporting) {
+      return;
     }
 
+    let raf = 0;
+    let lastTs = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      const nextTime = (timeCursorRef.current + dt) % Math.max(0.5, totalDuration);
+      timeCursorRef.current = nextTime;
+      setCurrentTime(nextTime);
+      renderAt(nextTime);
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, isExporting, currentTime, totalDuration, dims, scenes, bpm, resolveSceneAtTime]);
+  }, [isPlaying, isExporting, totalDuration, dims, scenes, bpm, resolveSceneAtTime]);
+
+  // Redraw immediately when scrubbing while paused
+  useEffect(() => {
+    if (isPlaying || isExporting) return;
+    timeCursorRef.current = currentTime;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const { scene, sceneIndex, localTime } = resolveSceneAtTime(currentTime);
+    drawSceneFrame({
+      ctx,
+      w: dims.w,
+      h: dims.h,
+      scene,
+      scenes,
+      sceneIndex,
+      localTime,
+      globalTime: currentTime,
+      bpm,
+      imgCache: imgCacheRef.current,
+    });
+  }, [currentTime, isPlaying, isExporting, dims, scenes, bpm, resolveSceneAtTime]);
 
   const applyFormatSelection = (nextFormat: VideoFormat) => {
     setFormat(nextFormat);
     if (nextFormat === "reels-shorts") setAspect("9:16");
     else if (nextFormat === "explainer") setAspect("16:9");
     else setAspect("1:1");
+  };
+
+  const applyAspectSelection = (nextAspect: AspectKey) => {
+    setAspect(nextAspect);
+    if (nextAspect === "9:16") setFormat("reels-shorts");
+    else if (nextAspect === "16:9") setFormat("explainer");
+    else setFormat("promo");
   };
 
   const runPromptDirector = async (override?: {
@@ -238,6 +256,7 @@ export default function AiVideoStudioTool() {
 
       setScenes(draftedScenes);
       setSelectedId(draftedScenes[0].id);
+      timeCursorRef.current = 0;
       setCurrentTime(0);
       setIsPlaying(true);
 
@@ -407,6 +426,7 @@ export default function AiVideoStudioTool() {
       recorder.start();
       for (let f = 0; f <= totalFrames; f++) {
         const t = f / fps;
+        timeCursorRef.current = t;
         setCurrentTime(t);
         const { scene, sceneIndex, localTime } = resolveSceneAtTime(t);
         drawSceneFrame({
@@ -585,7 +605,7 @@ export default function AiVideoStudioTool() {
       {/* 2. Studio Preview + Multi-Shot Editor */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* Left: Live Render Monitor */}
-        <div className="lg:col-span-5 space-y-3">
+        <div className="lg:col-span-5 min-w-0 space-y-3">
           <div className="glass rounded-3xl border border-white/10 p-3 flex flex-col items-center bg-black/50">
             <div className="w-full flex items-center justify-between px-1 pb-2">
               <span className="text-[11px] font-bold text-white/60">CINEMA MONITOR · 30 FPS</span>
@@ -593,7 +613,7 @@ export default function AiVideoStudioTool() {
                 {(Object.keys(ASPECT_MAP) as AspectKey[]).map((key) => (
                   <button
                     key={key}
-                    onClick={() => setAspect(key)}
+                    onClick={() => applyAspectSelection(key)}
                     className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${
                       aspect === key ? "bg-blue-600 text-white" : "glass text-white/60"
                     }`}
@@ -604,12 +624,15 @@ export default function AiVideoStudioTool() {
               </div>
             </div>
 
-            <canvas
-              ref={canvasRef}
-              width={dims.w}
-              height={dims.h}
-              className="max-h-[430px] w-auto rounded-2xl border border-white/10 bg-black"
-            />
+            <div className="w-full h-[360px] sm:h-[420px] flex items-center justify-center rounded-2xl border border-white/10 bg-black/80 overflow-hidden p-2">
+              <canvas
+                ref={canvasRef}
+                width={dims.w}
+                height={dims.h}
+                style={{ aspectRatio: `${dims.w} / ${dims.h}` }}
+                className="max-w-full max-h-full w-auto h-auto rounded-xl bg-black object-contain"
+              />
+            </div>
 
             <div className="w-full pt-3 space-y-2.5 px-1">
               <input
@@ -619,8 +642,10 @@ export default function AiVideoStudioTool() {
                 step={0.05}
                 value={currentTime}
                 onChange={(e) => {
+                  const v = Number(e.target.value);
                   setIsPlaying(false);
-                  setCurrentTime(Number(e.target.value));
+                  timeCursorRef.current = v;
+                  setCurrentTime(v);
                 }}
                 className="w-full accent-cyan-400"
               />
@@ -686,7 +711,7 @@ export default function AiVideoStudioTool() {
         </div>
 
         {/* Right: Multi-Shot Timeline & Active Shot Inspector */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 min-w-0 space-y-5">
           {/* Timeline Strip */}
           <div className="glass p-4 rounded-2xl border border-white/10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
