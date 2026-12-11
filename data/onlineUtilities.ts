@@ -18,9 +18,9 @@ export const onlineUtilities: UtilityTool[] = [
   // Web3 & Motion Tools (Powered by @Darkshanu Open-Source Repos)
   {
     id: "ai-video-studio",
-    name: "Hybrid AI Video & Motion Studio",
+    name: "Auto AI Video Agent & Cinema Studio",
     category: "Web3 & Motion",
-    description: "Seedance-style multi-shot timeline, reference images, camera keyframes, BPM beat sync & .webm export + Wan/LTX AI bridge.",
+    description: "1-prompt free Seedance-style AI video & Reels generator with auto storyboard, AI scene visuals, karaoke captions, SRT & WebM export.",
     icon: "Sparkles",
     slug: "ai-video-studio",
     categorySlug: "web3-motion"
