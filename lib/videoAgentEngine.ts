@@ -353,16 +353,11 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
  * text endpoint (no user key required), with instant fallback to the deterministic engine.
  */
 export async function generateStoryboardAuto(
-  options: AgentPromptOptions,
-  customAuth?: { endpointUrl?: string; apiKey?: string; model?: string }
+  options: AgentPromptOptions
 ): Promise<{ scenes: VideoScene[]; engineUsed: string }> {
   const targetShots = options.targetDurationSec === 15 ? 4 : options.targetDurationSec === 30 ? 5 : 6;
-  const endpointUrl = customAuth?.apiKey?.trim() && customAuth.endpointUrl?.trim()
-    ? customAuth.endpointUrl.trim()
-    : "https://text.pollinations.ai/openai";
-  const model = customAuth?.apiKey?.trim() && customAuth.model?.trim()
-    ? customAuth.model.trim()
-    : "openai-fast";
+  const endpointUrl = "https://text.pollinations.ai/openai";
+  const model = "openai-fast";
 
   const systemPrompt =
     "You are an elite Chinese Cinema & Viral Shorts Director (Seedance style). Return ONLY a raw JSON array (no markdown fences) of objects: " +
@@ -373,14 +368,9 @@ export async function generateStoryboardAuto(
   const timeout = window.setTimeout(() => controller.abort(), 14000);
 
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (customAuth?.apiKey?.trim()) {
-      headers.Authorization = `Bearer ${customAuth.apiKey.trim()}`;
-    }
-
     const res = await fetch(endpointUrl, {
       method: "POST",
-      headers,
+      headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
         model,
@@ -429,7 +419,7 @@ export async function generateStoryboardAuto(
 
     return {
       scenes,
-      engineUsed: customAuth?.apiKey?.trim() ? `Custom AI (${model})` : "Neural Director Engine",
+      engineUsed: "Neural Director Engine",
     };
   } catch {
     return {
