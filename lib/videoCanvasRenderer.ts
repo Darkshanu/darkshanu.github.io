@@ -177,15 +177,15 @@ function drawEqualizer(
 ) {
   const barCount = 18;
   const beatSpeed = (bpm / 60) * Math.PI;
-  const totalWidth = Math.min(w * 0.56, 280);
+  const totalWidth = Math.min(w * 0.52, 260);
   const startX = (w - totalWidth) / 2;
-  const baseY = h * 0.63;
+  const baseY = w > h ? h * 0.64 : h * 0.62;
   const step = totalWidth / barCount;
 
   ctx.save();
   for (let i = 0; i < barCount; i++) {
     const wave = 0.35 + 0.65 * Math.abs(Math.sin(globalTime * beatSpeed + i * 0.55));
-    const barH = 6 + wave * 20;
+    const barH = 5 + wave * (w > h ? 14 : 20);
     ctx.fillStyle = i % 2 === 0 ? scene.accentColor : scene.primaryColor;
     ctx.globalAlpha = 0.72;
     drawRoundedRect(ctx, startX + i * step, baseY - barH / 2, Math.max(3, step * 0.55), barH, 3);
@@ -221,11 +221,11 @@ function drawKaraokeCaptions(
   const totalW = widths.reduce((sum, cur) => sum + cur, 0) + spaceW * Math.max(0, chunkWords.length - 1);
 
   const boxPadX = 18;
-  const boxPadY = 12;
+  const boxPadY = w > h ? 10 : 12;
   const boxW = Math.min(w * 0.88, totalW + boxPadX * 2);
   const boxH = fontSize + boxPadY * 2;
   const boxX = (w - boxW) / 2;
-  const boxY = h * 0.77 - boxH / 2;
+  const boxY = (w > h ? h * 0.81 : h * 0.77) - boxH / 2;
 
   ctx.fillStyle = "rgba(2, 6, 23, 0.82)";
   drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 16);
@@ -354,16 +354,17 @@ export function drawSceneFrame(params: {
   }
 
   // Badge pill + Multi-line Kinetic Headline
+  const isLandscape = w > h;
   const textFade = Math.min(1, localTime / 0.3);
-  const ySlide = (1 - Math.min(1, Math.pow(localTime / 0.4, 0.6))) * 30;
+  const ySlide = (1 - Math.min(1, Math.pow(localTime / 0.4, 0.6))) * (isLandscape ? 20 : 30);
   ctx.globalAlpha = textFade;
 
   const badgeText = (scene.badge || `SHOT ${sceneIndex + 1}`).toUpperCase();
-  const badgeFontSize = Math.round(Math.min(w, h) * 0.025);
+  const badgeFontSize = Math.round(Math.min(w, h) * (isLandscape ? 0.028 : 0.025));
   ctx.font = `800 ${badgeFontSize}px Inter, system-ui, sans-serif`;
   const badgeW = Math.min(w * 0.65, ctx.measureText(badgeText).width + 32);
-  const badgeH = badgeFontSize + 16;
-  const badgeY = h * 0.24 + ySlide * 0.6;
+  const badgeH = badgeFontSize + 14;
+  const badgeY = h * (isLandscape ? 0.14 : 0.24) + ySlide * 0.6;
 
   ctx.fillStyle = scene.primaryColor + "44";
   drawRoundedRect(ctx, (w - badgeW) / 2, badgeY, badgeW, badgeH, 999);
@@ -377,11 +378,13 @@ export function drawSceneFrame(params: {
   ctx.fillStyle = scene.accentColor;
   ctx.fillText(badgeText, w / 2, badgeY + badgeH / 2);
 
-  const titleSize = Math.round(Math.min(w * 0.082, h * 0.072));
+  const titleSize = Math.round(
+    isLandscape ? Math.min(w * 0.056, h * 0.095) : Math.min(w * 0.082, h * 0.072)
+  );
   ctx.font = `900 ${titleSize}px Inter, system-ui, sans-serif`;
-  const lines = wrapTextLines(ctx, scene.headline || "MOTION STUDIO", w * 0.84, 3);
-  const lineHeight = titleSize * 1.16;
-  const startY = h * 0.41 + ySlide - ((lines.length - 1) * lineHeight) / 2;
+  const lines = wrapTextLines(ctx, scene.headline || "MOTION STUDIO", w * 0.84, isLandscape ? 2 : 3);
+  const lineHeight = titleSize * 1.15;
+  const startY = h * (isLandscape ? 0.39 : 0.41) + ySlide - ((lines.length - 1) * lineHeight) / 2;
 
   ctx.shadowColor = scene.accentColor + "99";
   ctx.shadowBlur = 22;
