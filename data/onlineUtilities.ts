@@ -83,9 +83,9 @@ export const onlineUtilities: UtilityTool[] = [
   },
   {
     id: "ai-chat",
-    name: "AI Chat Assistant",
+    name: "Free AI Chat Assistant",
     category: "Developer Tools",
-    description: "Interactive AI Chat assistant powered by Groq API. Secure client-side execution, no data leaves your browser.",
+    description: "100% free zero-login AI assistant in your browser — chat, write scripts, debug code, and brainstorm without any API key.",
     icon: "Braces",
     slug: "ai-chat",
     categorySlug: "developer"
