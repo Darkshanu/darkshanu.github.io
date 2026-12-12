@@ -3,9 +3,15 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 
 export const SITE_NAME = "Darkshanu × ToolNova";
-export const SITE_TAGLINE = "AI Agent Skills, Web3 & Motion Studio + 27 Pro Browser Tools";
+export const FLAGSHIP_VIDEO_TOOL_HREF = "/tools/web3-motion/ai-video-studio/";
+export const APK_DOWNLOAD_URL =
+  "https://github.com/Darkshanu/darkshanu.github.io/releases/latest/download/Darkshanu-AI-Video-Studio.apk";
+export const ANDROID_RELEASES_URL =
+  "https://github.com/Darkshanu/darkshanu.github.io/releases";
+
+export const SITE_TAGLINE = "Free 1-Prompt AI Video Generator, Reels Cinema Studio & 27 Pro Tools";
 export const SITE_DESCRIPTION =
-  "Open-source AI Agent Skills, Seedance-style Web3 & Motion Studio tools by @Darkshanu, plus 27 fast client-side AI, developer, PDF, image, and SEO utilities.";
+  "Create free AI Reels, YouTube Shorts, Donghua 3D & Seedance-style cinema videos from 1 prompt with karaoke captions, .SRT & .WebM export, plus Android APK & 27 free browser utilities — zero login, zero API key.";
 
 export const GITHUB_USERNAME = "Darkshanu";
 export const GITHUB_URL = "https://github.com/Darkshanu";
