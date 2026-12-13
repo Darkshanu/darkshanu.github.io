@@ -25,8 +25,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const toolEntries: MetadataRoute.Sitemap = onlineUtilities.map((tool) => ({
     url: `${SITE_URL}/tools/${tool.categorySlug}/${tool.slug}/`,
     lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.85,
+    changeFrequency: tool.slug === "ai-video-studio" ? "daily" : "weekly",
+    priority: tool.slug === "ai-video-studio" ? 0.98 : 0.85,
   }));
 
   return [homeEntry, ...categoryEntries, ...toolEntries];
