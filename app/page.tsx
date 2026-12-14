@@ -1,6 +1,8 @@
 import HomeShell from "@/components/HomeShell";
 import { onlineUtilities } from "@/data/onlineUtilities";
 import {
+  APK_DOWNLOAD_URL,
+  FLAGSHIP_VIDEO_TOOL_HREF,
   GITHUB_REPOS,
   GITHUB_URL,
   GITHUB_USERNAME,
@@ -54,32 +56,57 @@ export default function Home() {
     })),
   };
 
+  const flagshipAppSchema = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Auto AI Video Agent & Cinema Studio",
+    applicationCategory: "MultimediaApplication",
+    operatingSystem: "Web, Android",
+    url: `${SITE_URL}${FLAGSHIP_VIDEO_TOOL_HREF}`,
+    downloadUrl: APK_DOWNLOAD_URL,
+    description:
+      "Free 1-prompt AI Video, Reels, YouTube Shorts & Donghua Cinema generator with automatic multi-shot storyboards, karaoke captions, synth soundtrack, .SRT subtitles, and .WebM export — zero login and zero API key.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+    featureList: [
+      "1-Prompt AI Multi-Shot Script & Storyboard",
+      "Seedance Photoreal, Donghua 3D Anime & Cyberpunk AI Visuals",
+      "9:16 Reels, 16:9 YouTube & 1:1 Promo Export",
+      "Word-by-Word Karaoke Captions + .SRT Download",
+      "100% Free Android App (.APK) & Browser Studio",
+    ],
+    author: { "@type": "Person", name: GITHUB_USERNAME, url: GITHUB_URL },
+  };
+
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: [
       {
         "@type": "Question",
-        name: "Are the Online Utilities completely free and safe?",
+        name: "How do I create a full AI Reels or Shorts video for free from 1 prompt?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes, 100%. All utility execution runs locally inside your browser sandbox with zero server uploads.",
+          text: "Open Darkshanu Auto AI Video Agent & Cinema Studio, enter any topic or story prompt in English or Hinglish, choose Seedance Photoreal, Donghua 3D, or Cyberpunk style, and click Generate Free Video to export a 30fps .WebM video and .SRT captions without signing up.",
         },
       },
       {
         "@type": "Question",
-        name: "Can I use Darkshanu's Web3 & Motion Agent Skills in Claude Code, Cursor, or Antigravity?",
+        name: "Is there a free Android APK available for the AI Video Studio?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "Yes! Both motion-graphics-skills and web3-agent-skills provide open-standard SKILL.md packs and zero-dependency MCP servers on github.com/Darkshanu.",
+          text: "Yes! Download Darkshanu-AI-Video-Studio.apk directly from the website or GitHub Releases to create and save .WebM videos and .SRT captions straight to your Android phone Downloads folder.",
         },
       },
       {
         "@type": "Question",
-        name: "Do I need to sign up or create an account to use the utilities?",
+        name: "Do I need an API key, credit card, or account to use any tool?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "No registration is required. Every AI, Web3, motion, developer, PDF, image, text, and SEO tool runs instantly in-browser.",
+          text: "No registration, credit card, or API key is required. All 27 tools — including the Auto AI Video Studio and Free AI Chat Assistant — run instantly for free.",
         },
       },
     ],
@@ -87,6 +114,10 @@ export default function Home() {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(flagshipAppSchema) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
