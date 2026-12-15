@@ -77,10 +77,10 @@ export default function Navbar() {
 
   const navLinks = [
     { name: "Home", href: "/" },
-    { name: "Web3 & Motion", href: "/tools/web3-motion/" },
+    { name: "AI Video Studio", href: "/tools/web3-motion/ai-video-studio/" },
+    { name: "Free AI Chat", href: "/tools/developer/ai-chat/" },
     { name: "All 27 Tools", href: "/#playground" },
-    { name: "GitHub Repos", href: "/#developer-resources" },
-    { name: "AI Directory", href: "/#ai-directory" },
+    { name: "Android APK", href: "/#featured-video-studio" },
     { name: "FAQ", href: "/#faq" }
   ];
 
