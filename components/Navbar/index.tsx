@@ -78,10 +78,10 @@ export default function Navbar() {
   const navLinks = [
     { name: "Home", href: "/" },
     { name: "AI Video Studio", href: "/tools/web3-motion/ai-video-studio/" },
-    { name: "Free AI Chat", href: "/tools/developer/ai-chat/" },
-    { name: "All 27 Tools", href: "/#playground" },
-    { name: "Android APK", href: "/#featured-video-studio" },
-    { name: "FAQ", href: "/#faq" }
+    { name: "DeepSeek R1", href: "/tools/developer/deepseek-reasoner/" },
+    { name: "AI Image Studio", href: "/tools/image/ai-image-studio/" },
+    { name: "All 30 Tools", href: "/#playground" },
+    { name: "Android APK", href: "/#featured-video-studio" }
   ];
 
   return (
@@ -111,7 +111,7 @@ export default function Navbar() {
                 <span className="text-lg font-bold tracking-wider flex items-center gap-1">
                   Darkshanu<span className="text-blue-500">Hub</span>
                 </span>
-                <span className="text-[9px] uppercase tracking-[0.22em] opacity-50">ToolNova &middot; Open Source</span>
+                <span className="text-[9px] uppercase tracking-[0.22em] opacity-50">AI Studio &middot; Open Source</span>
               </div>
             </Link>
           </motion.div>
@@ -191,7 +191,7 @@ export default function Navbar() {
           >
             <div>
               <div className="flex items-center justify-between mb-8">
-                <span className="text-xl font-bold">Tool<span className="text-blue-500">Nova</span></span>
+                <span className="text-xl font-bold">Darkshanu<span className="text-blue-500"> AI</span></span>
                 <button
                   onClick={() => setMobileOpen(false)}
                   className="w-10 h-10 rounded-xl glass flex items-center justify-center"
@@ -252,7 +252,7 @@ export default function Navbar() {
                 <Search className="w-5 h-5 text-blue-500 flex-shrink-0" />
                 <input
                   type="text"
-                  placeholder="Search any tool (PDF, BMI, AI, Image)..."
+                  placeholder="Search any tool (DeepSeek, Qwen, Video, Image, PDF)..."
                   className="w-full bg-transparent border-none outline-none text-base sm:text-lg text-[var(--color-text-primary)] placeholder-slate-400"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -292,7 +292,7 @@ export default function Navbar() {
 
                     <p className="text-xs text-slate-400 mb-2 uppercase tracking-wider font-bold">Suggested Searches</p>
                     <div className="flex flex-wrap gap-2">
-                      {["AI Video Studio", "Spring Physics", "EVM Audit", "JSON Formatter", "PDF Merge", "Robots.txt"].map((item) => (
+                      {["DeepSeek R1", "Qwen", "AI Video Studio", "AI Image", "Hinglish Writer", "PDF Merge"].map((item) => (
                         <button
                           key={item}
                           onClick={() => {
