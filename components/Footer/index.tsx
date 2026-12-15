@@ -31,7 +31,6 @@ export default function Footer() {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
-
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
     if (email) {
@@ -52,13 +51,15 @@ export default function Footer() {
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center shadow-md">
               <Layers className="w-5 h-5 text-white" />
             </div>
-            <span className="text-lg font-bold">Darkshanu<span className="text-blue-500">Hub</span></span>
+            <span className="text-lg font-bold">Darkshanu<span className="text-blue-500"> AI</span></span>
           </Link>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">
-            #1 Free 1-Prompt AI Video &amp; Cinema Studio + Android APK by @Darkshanu, alongside 27 zero-login client-side AI, Web3, developer, PDF, image, and SEO tools.
+            Free DeepSeek R1/V3 &amp; Qwen Coder, 1-Prompt AI Video Studio, AI Image Studio &amp; Android APK by @Darkshanu, alongside 30 zero-login browser tools.
           </p>
           <div className="flex flex-wrap items-center gap-2 text-slate-400">
+            <Link href="/tools/developer/deepseek-reasoner/" className="p-2 rounded-lg glass hover:text-blue-300 transition-colors text-[10px] font-bold px-2.5 text-blue-400" data-hoverable>DeepSeek R1</Link>
             <Link href="/tools/web3-motion/ai-video-studio/" className="p-2 rounded-lg glass hover:text-cyan-300 transition-colors text-[10px] font-bold px-2.5 text-cyan-400" data-hoverable>AI Video Studio</Link>
+            <Link href="/tools/image/ai-image-studio/" className="p-2 rounded-lg glass hover:text-fuchsia-300 transition-colors text-[10px] font-bold px-2.5 text-fuchsia-400" data-hoverable>AI Image</Link>
             <a href="https://github.com/Darkshanu/darkshanu.github.io/releases/latest/download/Darkshanu-AI-Video-Studio.apk" className="p-2 rounded-lg glass hover:text-emerald-300 transition-colors text-[10px] font-bold px-2.5 text-emerald-400" data-hoverable>Android APK</a>
             <a href="https://github.com/Darkshanu" target="_blank" rel="noopener noreferrer" aria-label="Darkshanu on GitHub" className="p-2 rounded-lg glass hover:text-blue-500 transition-colors" data-hoverable><GithubIcon /></a>
           </div>
@@ -69,9 +70,10 @@ export default function Footer() {
           <h4 className="font-bold text-xs uppercase tracking-wider text-blue-600 dark:text-blue-400">Tool Categories</h4>
           <ul className="space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
             <li><Link href="/tools/web3-motion/ai-video-studio/" className="hover:text-blue-500 transition-colors font-semibold text-cyan-400">AI Video Studio</Link></li>
+            <li><Link href="/tools/developer/deepseek-reasoner/" className="hover:text-blue-500 transition-colors font-semibold text-blue-400">DeepSeek R1 &amp; Qwen</Link></li>
             <li><Link href="/tools/web3-motion/" className="hover:text-blue-500 transition-colors">Web3 &amp; Motion</Link></li>
             <li><Link href="/tools/developer/" className="hover:text-blue-500 transition-colors">Developer Tools</Link></li>
-            <li><Link href="/tools/text/" className="hover:text-blue-500 transition-colors">Text Utilities</Link></li>
+            <li><Link href="/tools/text/" className="hover:text-blue-500 transition-colors">Text &amp; Hinglish</Link></li>
             <li><Link href="/tools/image/" className="hover:text-blue-500 transition-colors">Image Studio</Link></li>
             <li><Link href="/tools/pdf/" className="hover:text-blue-500 transition-colors">PDF Tools</Link></li>
             <li><Link href="/tools/seo/" className="hover:text-blue-500 transition-colors">SEO Generators</Link></li>
@@ -127,7 +129,7 @@ export default function Footer() {
       </div>
 
       <div className="max-w-7xl mx-auto px-6 border-t border-blue-500/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-[10px] text-slate-400 font-medium">
-        <p>&copy; {new Date().getFullYear()} Darkshanu &times; ToolNova. MIT Open Source &amp; Client-Side Sandboxed.</p>
+        <p>&copy; {new Date().getFullYear()} Darkshanu AI Studio. MIT Open Source &amp; Client-Side Sandboxed.</p>
         <div className="flex items-center gap-6">
           <a href="/sitemap.xml" className="hover:text-blue-500 transition-colors">XML Sitemap</a>
           <a href="/robots.txt" className="hover:text-blue-500 transition-colors">Robots.txt</a>
