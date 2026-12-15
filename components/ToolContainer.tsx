@@ -17,6 +17,7 @@ import { getFavoriteToolSlugs, recordRecentTool, toggleFavoriteTool } from "@/li
 import ColorGradient from "@/tools/image/ColorGradient";
 import ImageCompressor from "@/tools/image/ImageCompressor";
 import ImageFormatConverter from "@/tools/image/ImageFormatConverter";
+import AiImageStudioTool from "@/tools/image/AiImageStudioTool";
 
 import PdfMetadataViewer from "@/tools/pdf/PdfMetadataViewer";
 import TextToPdf from "@/tools/pdf/TextToPdf";
@@ -26,11 +27,13 @@ import WordCounter from "@/tools/text/WordCounter";
 import CaseConverter from "@/tools/text/CaseConverter";
 import DiffChecker from "@/tools/text/DiffChecker";
 import SlugGenerator from "@/tools/text/SlugGenerator";
+import AiTranslatorWriterTool from "@/tools/text/AiTranslatorWriterTool";
 
 import MetaTagGenerator from "@/tools/seo/MetaTagGenerator";
 import RobotsGenerator from "@/tools/seo/RobotsGenerator";
 
 import AiChatAssistant from "@/tools/developer/AiChatAssistant";
+import DeepSeekReasonerTool from "@/tools/developer/DeepSeekReasonerTool";
 import PasswordGenerator from "@/tools/developer/PasswordGenerator";
 import UuidGenerator from "@/tools/developer/UuidGenerator";
 import JsonFormatter from "@/tools/developer/JsonFormatter";
@@ -51,6 +54,7 @@ const toolComponents: Record<string, React.ComponentType> = {
   "color-gradient": ColorGradient,
   "image-compressor": ImageCompressor,
   "image-format": ImageFormatConverter,
+  "ai-image-studio": AiImageStudioTool,
 
   "pdf-metadata": PdfMetadataViewer,
   "text-to-pdf": TextToPdf,
@@ -60,10 +64,12 @@ const toolComponents: Record<string, React.ComponentType> = {
   "case-converter": CaseConverter,
   "diff-checker": DiffChecker,
   "slug-generator": SlugGenerator,
+  "ai-translator-writer": AiTranslatorWriterTool,
 
   "meta-generator": MetaTagGenerator,
   "robots-generator": RobotsGenerator,
 
+  "deepseek-reasoner": DeepSeekReasonerTool,
   "ai-chat": AiChatAssistant,
   "password-generator": PasswordGenerator,
   "uuid-generator": UuidGenerator,
@@ -110,7 +116,7 @@ export default function ToolContainer({ category, tool }: ToolContainerProps) {
 
   const handleShare = async () => {
     const shareUrl = window.location.href;
-    const shareTitle = currentTool ? `${currentTool.name} — ToolNova` : "ToolNova";
+    const shareTitle = currentTool ? `${currentTool.name} — Darkshanu AI Studio` : "Darkshanu AI Studio";
     try {
       if (navigator.share) {
         await navigator.share({ title: shareTitle, url: shareUrl });
