@@ -8,11 +8,14 @@ const MAX_RECENT = 6;
 
 export const POPULAR_TOOL_SLUGS = [
   "ai-video-studio",
+  "deepseek-reasoner",
+  "ai-image-studio",
+  "ai-translator-writer",
+  "ai-chat",
   "spring-physics-studio",
   "evm-wallet-auditor",
   "kinetic-svg-generator",
   "shader-backdrop-lab",
-  "ai-chat",
   "image-compressor",
   "pdf-merge-split",
 ];
