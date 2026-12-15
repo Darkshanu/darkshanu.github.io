@@ -55,12 +55,12 @@ export default function Footer() {
             <span className="text-lg font-bold">Darkshanu<span className="text-blue-500">Hub</span></span>
           </Link>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">
-            Open-source AI Agent Skills, Web3 &amp; Motion tools by @Darkshanu, plus 27 zero-latency client-side AI, developer, PDF, image, and SEO sandboxes.
+            #1 Free 1-Prompt AI Video &amp; Cinema Studio + Android APK by @Darkshanu, alongside 27 zero-login client-side AI, Web3, developer, PDF, image, and SEO tools.
           </p>
-          <div className="flex items-center gap-3 text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-slate-400">
+            <Link href="/tools/web3-motion/ai-video-studio/" className="p-2 rounded-lg glass hover:text-cyan-300 transition-colors text-[10px] font-bold px-2.5 text-cyan-400" data-hoverable>AI Video Studio</Link>
+            <a href="https://github.com/Darkshanu/darkshanu.github.io/releases/latest/download/Darkshanu-AI-Video-Studio.apk" className="p-2 rounded-lg glass hover:text-emerald-300 transition-colors text-[10px] font-bold px-2.5 text-emerald-400" data-hoverable>Android APK</a>
             <a href="https://github.com/Darkshanu" target="_blank" rel="noopener noreferrer" aria-label="Darkshanu on GitHub" className="p-2 rounded-lg glass hover:text-blue-500 transition-colors" data-hoverable><GithubIcon /></a>
-            <a href="https://github.com/Darkshanu/motion-graphics-skills" target="_blank" rel="noopener noreferrer" aria-label="motion-graphics-skills on GitHub" className="p-2 rounded-lg glass hover:text-cyan-400 transition-colors text-[10px] font-bold px-2.5" data-hoverable>Motion Skills</a>
-            <a href="https://github.com/Darkshanu/web3-agent-skills" target="_blank" rel="noopener noreferrer" aria-label="web3-agent-skills on GitHub" className="p-2 rounded-lg glass hover:text-emerald-400 transition-colors text-[10px] font-bold px-2.5" data-hoverable>Web3 Skills</a>
           </div>
         </div>
 
@@ -68,6 +68,7 @@ export default function Footer() {
         <div className="md:col-span-2 space-y-4">
           <h4 className="font-bold text-xs uppercase tracking-wider text-blue-600 dark:text-blue-400">Tool Categories</h4>
           <ul className="space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
+            <li><Link href="/tools/web3-motion/ai-video-studio/" className="hover:text-blue-500 transition-colors font-semibold text-cyan-400">AI Video Studio</Link></li>
             <li><Link href="/tools/web3-motion/" className="hover:text-blue-500 transition-colors">Web3 &amp; Motion</Link></li>
             <li><Link href="/tools/developer/" className="hover:text-blue-500 transition-colors">Developer Tools</Link></li>
             <li><Link href="/tools/text/" className="hover:text-blue-500 transition-colors">Text Utilities</Link></li>
