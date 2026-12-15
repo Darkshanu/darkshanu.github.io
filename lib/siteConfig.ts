@@ -2,16 +2,19 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://darkshanu.github.io"
 ).replace(/\/$/, "");
 
-export const SITE_NAME = "Darkshanu × ToolNova";
+export const SITE_NAME = "Darkshanu AI Studio";
 export const FLAGSHIP_VIDEO_TOOL_HREF = "/tools/web3-motion/ai-video-studio/";
+export const DEEPSEEK_TOOL_HREF = "/tools/developer/deepseek-reasoner/";
+export const IMAGE_STUDIO_HREF = "/tools/image/ai-image-studio/";
 export const APK_DOWNLOAD_URL =
   "https://github.com/Darkshanu/darkshanu.github.io/releases/latest/download/Darkshanu-AI-Video-Studio.apk";
 export const ANDROID_RELEASES_URL =
   "https://github.com/Darkshanu/darkshanu.github.io/releases";
 
-export const SITE_TAGLINE = "Free 1-Prompt AI Video Generator, Reels Cinema Studio & 27 Pro Tools";
+export const SITE_TAGLINE =
+  "Free DeepSeek R1/Qwen, 1-Prompt AI Video Studio & 30 Pro Tools";
 export const SITE_DESCRIPTION =
-  "Create free AI Reels, YouTube Shorts, Donghua 3D & Seedance-style cinema videos from 1 prompt with karaoke captions, .SRT & .WebM export, plus Android APK & 27 free browser utilities — zero login, zero API key.";
+  "Use DeepSeek R1/V3 & Qwen 2.5 Coder for free with zero login, generate 1-prompt AI Reels & Seedance-style videos, create no-watermark AI images, and run 30 browser utilities plus Android APK.";
 
 export const GITHUB_USERNAME = "Darkshanu";
 export const GITHUB_URL = "https://github.com/Darkshanu";
