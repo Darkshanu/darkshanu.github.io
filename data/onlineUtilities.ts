@@ -64,6 +64,24 @@ export const onlineUtilities: UtilityTool[] = [
 
   // Developer & AI Tools
   {
+    id: "deepseek-reasoner",
+    name: "DeepSeek R1 & Qwen Coder Studio",
+    category: "Developer Tools",
+    description: "100% free zero-login DeepSeek R1 chain-of-thought reasoning, Qwen 2.5 Coder architect, Math/DSA solver & Hinglish explainer.",
+    icon: "Sparkles",
+    slug: "deepseek-reasoner",
+    categorySlug: "developer"
+  },
+  {
+    id: "ai-chat",
+    name: "Free AI Chat Assistant (DeepSeek & Qwen)",
+    category: "Developer Tools",
+    description: "100% free zero-login DeepSeek R1/V3 & Qwen 2.5 Coder assistant in your browser — chat, write scripts, and debug without any API key.",
+    icon: "Braces",
+    slug: "ai-chat",
+    categorySlug: "developer"
+  },
+  {
     id: "prompt-token-estimator",
     name: "AI Prompt & Token Cost Estimator",
     category: "Developer Tools",
@@ -79,15 +97,6 @@ export const onlineUtilities: UtilityTool[] = [
     description: "Split knowledge base text into overlapping chunks and test lexical retrieval scores client-side.",
     icon: "Braces",
     slug: "rag-chunker",
-    categorySlug: "developer"
-  },
-  {
-    id: "ai-chat",
-    name: "Free AI Chat Assistant",
-    category: "Developer Tools",
-    description: "100% free zero-login AI assistant in your browser — chat, write scripts, debug code, and brainstorm without any API key.",
-    icon: "Braces",
-    slug: "ai-chat",
     categorySlug: "developer"
   },
   {
@@ -156,6 +165,15 @@ export const onlineUtilities: UtilityTool[] = [
 
   // Image Tools
   {
+    id: "ai-image-studio",
+    name: "AI Image & Poster Studio (No Watermark)",
+    category: "Image Tools",
+    description: "Free zero-login AI image generator with Flux Photoreal, Seedream Cinema, Donghua 3D, Cyberpunk 2099 presets & PNG download.",
+    icon: "Palette",
+    slug: "ai-image-studio",
+    categorySlug: "image"
+  },
+  {
     id: "image-compressor",
     name: "Client Image Compressor",
     category: "Image Tools",
@@ -213,6 +231,15 @@ export const onlineUtilities: UtilityTool[] = [
   },
 
   // Text Tools
+  {
+    id: "ai-translator-writer",
+    name: "AI Hinglish & Multilingual Writer",
+    category: "Text Tools",
+    description: "Free DeepSeek V3 translator & AI writer for Hinglish to English, Hindi Devanagari, Reels scripts & email polishing without login.",
+    icon: "FileText",
+    slug: "ai-translator-writer",
+    categorySlug: "text"
+  },
   {
     id: "word-counter",
     name: "Word & Character Counter",
