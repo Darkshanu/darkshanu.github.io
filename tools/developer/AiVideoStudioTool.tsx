@@ -17,7 +17,9 @@ import {
   VolumeX,
   Copy,
   RefreshCw,
+  Smartphone,
 } from "lucide-react";
+import { APK_DOWNLOAD_URL } from "@/lib/siteConfig";
 import {
   AspectKey,
   BackdropStyle,
@@ -50,6 +52,7 @@ export default function AiVideoStudioTool() {
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const lastSpokenSceneRef = useRef<string | null>(null);
   const timeCursorRef = useRef<number>(0);
+  const bootQueryHandledRef = useRef<boolean>(false);
 
   // 1-Prompt Agent state
   const [agentPrompt, setAgentPrompt] = useState(DEFAULT_PROMPT);
@@ -368,7 +371,7 @@ export default function AiVideoStudioTool() {
     a.href = url;
     a.download = "darkshanu-video-captions.srt";
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     setExportStatus("Downloaded synchronized .SRT captions file!");
   };
 
@@ -452,7 +455,7 @@ export default function AiVideoStudioTool() {
       a.href = url;
       a.download = "darkshanu-cinema-video.webm";
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
       setExportStatus(`Exported ${(blob.size / 1024).toFixed(0)} KB .WebM video successfully!`);
     } catch (err) {
       setExportStatus(err instanceof Error ? err.message : "Export failed.");
@@ -461,6 +464,25 @@ export default function AiVideoStudioTool() {
       setIsExporting(false);
     }
   };
+
+  useEffect(() => {
+    if (bootQueryHandledRef.current || typeof window === "undefined") return;
+    bootQueryHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const qPrompt = params.get("prompt");
+    const qFormat = params.get("format");
+    const validFormat: VideoFormat | undefined =
+      qFormat === "reels-shorts" || qFormat === "explainer" || qFormat === "promo"
+        ? qFormat
+        : undefined;
+    if (qPrompt && params.get("autogen") === "1") {
+      void runPromptDirector({ prompt: qPrompt, format: validFormat });
+    } else if (qPrompt) {
+      setAgentPrompt(qPrompt);
+      if (validFormat) applyFormatSelection(validFormat);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -471,9 +493,17 @@ export default function AiVideoStudioTool() {
             <Wand2 className="w-4 h-4 text-cyan-400" />
             <span>Free AI Cinema & Reels Studio · Zero Login · Zero Watermark · Multi-Shot Export</span>
           </div>
-          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-            100% Free Automatic AI
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+              100% Free Automatic AI
+            </span>
+            <a
+              href={APK_DOWNLOAD_URL}
+              className="text-[11px] font-bold px-3 py-1 rounded-full bg-white/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Smartphone className="w-3.5 h-3.5" /> Android APK
+            </a>
+          </div>
         </div>
 
         <div className="flex flex-col md:flex-row gap-3">
