@@ -1,12 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Search, Sparkles, Cpu, Wrench, ArrowRight, Zap } from "lucide-react";
+import { Search, Sparkles, Cpu, Wrench, ArrowRight, Zap, Film, Smartphone } from "lucide-react";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { AnimatedText } from "@/components/Animations";
 import { onlineUtilities } from "@/data/onlineUtilities";
+import { APK_DOWNLOAD_URL, FLAGSHIP_VIDEO_TOOL_HREF } from "@/lib/siteConfig";
 import { POPULAR_TOOL_SLUGS, getRecentToolSlugs, resolveToolsBySlug } from "@/lib/toolStorage";
 
 const HeroScene = dynamic(() => import("@/components/three/HeroScene"), {
@@ -67,17 +68,17 @@ export default function Hero() {
             initial={{ opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8 }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full glass border border-blue-500/10 w-fit"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full glass border border-cyan-500/20 w-fit"
           >
             <Sparkles className="w-4 h-4 text-cyan-400 animate-pulse" />
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-cyan-300">
-              @Darkshanu Open-Source Studio &middot; 27 Pro Sandboxes
+              #1 Free AI Video &amp; Cinema Studio &middot; Zero Login &middot; Android APK
             </span>
           </motion.div>
 
           <div className="space-y-3 sm:space-y-4">
             <AnimatedText
-              text="Build Faster With AI, Web3 & Motion"
+              text="Create AI Videos From 1 Prompt — Free"
               className="text-3xl sm:text-5xl md:text-6xl font-extrabold leading-[1.08] tracking-tight gradient-text"
               delay={0.1}
             />
@@ -87,8 +88,29 @@ export default function Hero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.5 }}
             >
-              Run 27 zero-latency browser utilities &mdash; Hybrid AI Video Studio, RK4 spring physics, kinetic SVGs, GLSL shaders, EVM &amp; Injective wallet audits, PDF, image, and SEO tools &mdash; alongside @Darkshanu&apos;s open-source MCP Agent Skills.
+              Generate complete Reels, Shorts &amp; Seedance-style AI cinema videos in seconds with karaoke captions and .WebM export &mdash; plus Free AI Chat, Android APK &amp; 27 pro developer tools with zero API keys.
             </motion.p>
+          </div>
+
+          {/* Flagship Action Buttons */}
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={FLAGSHIP_VIDEO_TOOL_HREF}
+              className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:brightness-110 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all"
+              data-hoverable
+            >
+              <Film className="w-4 h-4" />
+              Open #1 AI Video Studio
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <a
+              href={APK_DOWNLOAD_URL}
+              className="px-5 py-3.5 rounded-2xl glass border border-emerald-500/30 hover:border-emerald-400/60 text-emerald-300 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"
+              data-hoverable
+            >
+              <Smartphone className="w-4 h-4" />
+              Download Android App (.APK)
+            </a>
           </div>
 
           {/* Quick Search bar with live results */}
