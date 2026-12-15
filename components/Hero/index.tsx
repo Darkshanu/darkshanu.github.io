@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Search, Sparkles, Cpu, Wrench, ArrowRight, Zap, Film, Smartphone } from "lucide-react";
+import { Search, Sparkles, Cpu, Wrench, ArrowRight, Zap, Film, Smartphone, Bot } from "lucide-react";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { AnimatedText } from "@/components/Animations";
 import { onlineUtilities } from "@/data/onlineUtilities";
-import { APK_DOWNLOAD_URL, FLAGSHIP_VIDEO_TOOL_HREF } from "@/lib/siteConfig";
+import { APK_DOWNLOAD_URL, DEEPSEEK_TOOL_HREF, FLAGSHIP_VIDEO_TOOL_HREF, IMAGE_STUDIO_HREF } from "@/lib/siteConfig";
 import { POPULAR_TOOL_SLUGS, getRecentToolSlugs, resolveToolsBySlug } from "@/lib/toolStorage";
 
 const HeroScene = dynamic(() => import("@/components/three/HeroScene"), {
@@ -72,13 +72,13 @@ export default function Hero() {
           >
             <Sparkles className="w-4 h-4 text-cyan-400 animate-pulse" />
             <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-cyan-300">
-              #1 Free AI Video &amp; Cinema Studio &middot; Zero Login &middot; Android APK
+              DeepSeek R1 &amp; Qwen · Free AI Video &amp; Image Studio · Zero Login
             </span>
           </motion.div>
 
           <div className="space-y-3 sm:space-y-4">
             <AnimatedText
-              text="Create AI Videos From 1 Prompt — Free"
+              text="Create AI Videos & Run DeepSeek — Free"
               className="text-3xl sm:text-5xl md:text-6xl font-extrabold leading-[1.08] tracking-tight gradient-text"
               delay={0.1}
             />
@@ -88,7 +88,7 @@ export default function Hero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5, duration: 0.5 }}
             >
-              Generate complete Reels, Shorts &amp; Seedance-style AI cinema videos in seconds with karaoke captions and .WebM export &mdash; plus Free AI Chat, Android APK &amp; 27 pro developer tools with zero API keys.
+              Use DeepSeek R1/V3 &amp; Qwen 2.5 Coder with zero login, generate 1-prompt Seedance-style Reels &amp; no-watermark AI images, plus Android APK &amp; 30 browser utilities.
             </motion.p>
           </div>
 
@@ -100,16 +100,32 @@ export default function Hero() {
               data-hoverable
             >
               <Film className="w-4 h-4" />
-              Open #1 AI Video Studio
+              AI Video Studio
               <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href={DEEPSEEK_TOOL_HREF}
+              className="px-5 py-3.5 rounded-2xl glass border border-cyan-500/35 hover:border-cyan-400 text-cyan-200 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"
+              data-hoverable
+            >
+              <Bot className="w-4 h-4" />
+              DeepSeek R1 / Qwen
+            </Link>
+            <Link
+              href={IMAGE_STUDIO_HREF}
+              className="px-4 py-3.5 rounded-2xl glass border border-fuchsia-500/30 hover:border-fuchsia-400 text-fuchsia-200 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"
+              data-hoverable
+            >
+              <Sparkles className="w-4 h-4" />
+              AI Image Studio
             </Link>
             <a
               href={APK_DOWNLOAD_URL}
-              className="px-5 py-3.5 rounded-2xl glass border border-emerald-500/30 hover:border-emerald-400/60 text-emerald-300 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"
+              className="px-4 py-3.5 rounded-2xl glass border border-emerald-500/30 hover:border-emerald-400/60 text-emerald-300 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"
               data-hoverable
             >
               <Smartphone className="w-4 h-4" />
-              Download Android App (.APK)
+              Android APK
             </a>
           </div>
 
@@ -125,7 +141,7 @@ export default function Hero() {
               <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within/search:text-blue-500 transition-colors" />
               <input
                 type="text"
-                placeholder="Search 27 pro tools... (Video, Spring, EVM, PDF, JSON)"
+                placeholder="Search 30 pro tools... (DeepSeek, Qwen, Video, Image, PDF)"
                 className="w-full pl-12 sm:pl-14 pr-24 py-4 sm:py-5 rounded-2xl glass border border-blue-500/15 bg-transparent text-[var(--color-text-primary)] placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 text-base sm:text-sm transition-all"
                 value={searchVal}
                 onChange={(e) => setSearchVal(e.target.value)}
@@ -191,7 +207,7 @@ export default function Hero() {
           >
             <a href="#playground" className="flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-black/5 dark:hover:bg-white/10 text-xs font-semibold border border-blue-500/10 transition-all" data-hoverable>
               <Wrench className="w-4 h-4 text-blue-500" />
-              Open 27 Pro Sandboxes
+              Open 30 Pro Sandboxes
             </a>
             <a href="#ai-directory" className="flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-black/5 dark:hover:bg-white/10 text-xs font-semibold border border-blue-500/10 transition-all" data-hoverable>
               <Cpu className="w-4 h-4 text-indigo-500" />
