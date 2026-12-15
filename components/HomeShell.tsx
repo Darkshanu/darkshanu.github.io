@@ -6,6 +6,7 @@ import SmoothScrollProvider from "@/components/providers/SmoothScrollProvider";
 import LoadingScreen from "@/components/ui/LoadingScreen";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
+import FeaturedVideoSpotlight from "@/components/sections/FeaturedVideoSpotlight";
 import DeveloperHub from "@/components/sections/DeveloperHub";
 import UtilityPlayground from "@/components/sections/UtilityPlayground";
 import TrendingSection from "@/components/sections/TrendingSection";
@@ -28,6 +29,7 @@ export default function HomeShell() {
         <Navbar />
         <main>
           <Hero />
+          <FeaturedVideoSpotlight />
           <DeveloperHub />
           <UtilityPlayground />
           <TrendingSection />
