@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
     return { title: "Category Not Found" };
   }
   const title = `${label} — Free Client-Side Online Sandboxes`;
-  const description = `Browse all free browser-based ${label} by @Darkshanu & ToolNova. Fast, private, zero-upload utilities ready to run instantly.`;
+  const description = `Browse all free browser-based ${label} on ${SITE_NAME}. Fast, private, zero-login utilities ready to run instantly.`;
   const canonicalUrl = `${SITE_URL}/tools/${category}/`;
 
   return {
@@ -87,16 +87,16 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             href="/#playground"
             className="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:underline"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to All 27 Pro Tools
+            <ArrowLeft className="w-4 h-4" /> Back to All {onlineUtilities.length} Pro Tools
           </Link>
           <div className="flex items-center gap-2 px-3 py-1 rounded-full glass border border-blue-500/20 w-fit text-[11px] font-bold text-cyan-300 uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5" /> {tools.length} Client-Side Sandboxes
+            <Sparkles className="w-3.5 h-3.5" /> {tools.length} Zero-Login Sandboxes
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
             {label}
           </h1>
           <p className="text-sm sm:text-base text-white/60 max-w-2xl">
-            Run zero-latency {label.toLowerCase()} directly inside your browser with full privacy and zero server uploads.
+            Run zero-latency {label.toLowerCase()} directly inside your browser with full privacy and zero sign-up.
           </p>
         </div>
 
