@@ -27,12 +27,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const isVideoFlagship = tool === "ai-video-studio";
+  const isDeepSeekFlagship = tool === "deepseek-reasoner";
+  const isImageFlagship = tool === "ai-image-studio";
+
   const title = isVideoFlagship
     ? "Free AI Video Generator (No Login, No Watermark) — 1-Prompt Reels & Cinema Studio"
+    : isDeepSeekFlagship
+    ? "Free DeepSeek R1 & Qwen 2.5 Coder Online (No Login, No API Key)"
+    : isImageFlagship
+    ? "Free AI Image Generator (No Watermark, No Login) — Flux & Seedream Studio"
     : `${utility.name} — Free Online ${utility.category}`;
+
   const description = isVideoFlagship
     ? "Generate complete multi-shot Reels, YouTube Shorts & Donghua / Seedance-style AI videos from 1 prompt for free. Automatic AI visuals, karaoke captions, synth audio, .SRT & .WebM export + Android APK."
-    : `Run ${utility.name} securely in your browser. ${utility.description} Zero sign-up, instant output.`;
+    : `Run ${utility.name} securely in your browser on ${SITE_NAME}. ${utility.description} Zero sign-up, instant output.`;
+
   const canonicalUrl = `${SITE_URL}/tools/${category}/${tool}/`;
 
   return {
@@ -50,7 +59,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           "AI video maker Android APK",
           "Darkshanu",
         ]
-      : [utility.name, utility.category, "Darkshanu", "ToolNova", "free online tool", "no login"],
+      : isDeepSeekFlagship
+      ? [
+          "free DeepSeek R1 online no login",
+          "Qwen 2.5 coder online free",
+          "DeepSeek V3 free without signup",
+          "Hinglish AI coding assistant",
+          "Darkshanu AI Studio",
+        ]
+      : [utility.name, utility.category, "Darkshanu", "Darkshanu AI Studio", "free online tool", "no login"],
     alternates: {
       canonical: canonicalUrl,
     },
