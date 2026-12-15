@@ -11,6 +11,15 @@ import {
   SITE_URL,
 } from "@/lib/siteConfig";
 
+const buildFaq = (question: string, answer: string) => ({
+  "@type": "Question",
+  name: question,
+  acceptedAnswer: {
+    "@type": "Answer",
+    text: answer,
+  },
+});
+
 export default function Home() {
   const personSchema = {
     "@context": "https://schema.org",
@@ -20,6 +29,7 @@ export default function Home() {
     sameAs: [GITHUB_URL, ...GITHUB_REPOS.map((r) => r.repoUrl)],
     jobTitle: "AI Agent & Web3 Developer",
     knowsAbout: [
+      "DeepSeek R1 & Qwen AI Tools",
       "Model Context Protocol (MCP)",
       "Motion Graphics Engineering",
       "Web3 & EVM Security",
@@ -46,7 +56,7 @@ export default function Home() {
   const itemListSchema = {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: "Darkshanu × ToolNova Free Browser Utilities & GitHub Tools",
+    name: "Darkshanu AI Studio Free DeepSeek, Video & Browser Tools",
     numberOfItems: onlineUtilities.length,
     itemListElement: onlineUtilities.map((tool, index) => ({
       "@type": "ListItem",
@@ -85,30 +95,22 @@ export default function Home() {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: [
-      {
-        "@type": "Question",
-        name: "How do I create a full AI Reels or Shorts video for free from 1 prompt?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Open Darkshanu Auto AI Video Agent & Cinema Studio, enter any topic or story prompt in English or Hinglish, choose Seedance Photoreal, Donghua 3D, or Cyberpunk style, and click Generate Free Video to export a 30fps .WebM video and .SRT captions without signing up.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Is there a free Android APK available for the AI Video Studio?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Yes! Download Darkshanu-AI-Video-Studio.apk directly from the website or GitHub Releases to create and save .WebM videos and .SRT captions straight to your Android phone Downloads folder.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Do I need an API key, credit card, or account to use any tool?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "No registration, credit card, or API key is required. All 27 tools — including the Auto AI Video Studio and Free AI Chat Assistant — run instantly for free.",
-        },
-      },
+      buildFaq(
+        "How can I use DeepSeek R1, DeepSeek V3, and Qwen 2.5 Coder for free without login?",
+        "Open Darkshanu AI Studio's DeepSeek R1 & Qwen Coder Studio or Free AI Chat Assistant to run step-by-step reasoning, code generation, Math/DSA solving, and Hinglish answers directly in your browser with zero account or API key."
+      ),
+      buildFaq(
+        "How do I create a full AI Reels or Shorts video for free from 1 prompt?",
+        "Open Darkshanu Auto AI Video Agent & Cinema Studio, enter any topic or story prompt in English or Hinglish, choose Seedance Photoreal, Donghua 3D, or Cyberpunk style, and click Generate Free Video to export a 30fps .WebM video and .SRT captions without signing up."
+      ),
+      buildFaq(
+        "Is there a free Android APK available for the AI Video Studio?",
+        "Yes! Download Darkshanu-AI-Video-Studio.apk directly from the website or GitHub Releases to create and save .WebM videos and .SRT captions straight to your Android phone Downloads folder."
+      ),
+      buildFaq(
+        "Do I need an API key, credit card, or account to use any tool?",
+        "No registration, credit card, or API key is required. All 30 tools — including DeepSeek R1 & Qwen Coder, AI Video Studio, AI Image Studio, and AI Hinglish Writer — run instantly for free."
+      ),
     ],
   };
 
