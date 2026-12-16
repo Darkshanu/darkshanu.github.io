@@ -1,3 +1,5 @@
+import { askFreeChineseAi } from "@/lib/freeAiClient";
+
 export type BackdropStyle =
   | "aurora"
   | "cyber-grid"
@@ -349,51 +351,38 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
 }
 
 /**
- * Generates an AI-directed multi-shot storyboard using a free anonymous OpenAI-compatible
- * text endpoint (no user key required), with instant fallback to the deterministic engine.
+ * Generates an AI-directed multi-shot storyboard using free keyless OpenAI-compatible
+ * endpoints (OVHcloud Qwen / Kilo Code / LLM7), with instant fallback to the deterministic engine.
  */
 export async function generateStoryboardAuto(
   options: AgentPromptOptions
 ): Promise<{ scenes: VideoScene[]; engineUsed: string }> {
   const targetShots = options.targetDurationSec === 15 ? 4 : options.targetDurationSec === 30 ? 5 : 6;
-  const endpointUrl = "https://text.pollinations.ai/openai";
-  const model = "openai-fast";
 
   const systemPrompt =
     "You are an elite Chinese Cinema & Viral Shorts Director (Seedance style). Return ONLY a raw JSON array (no markdown fences) of objects: " +
     `[{"badge":"SCENE 01","headline":"3-4 PUNCHY WORDS","narration":"Natural 9-14 word caption matching prompt language.","visualPrompt":"Detailed vivid visual scene description with camera angle & lighting, no text in image.","durationSec":6}]. ` +
     `Create ${targetShots} connected scenes totaling ~${options.targetDurationSec}s.`;
 
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 14000);
-
   try {
-    const res = await fetch(endpointUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        temperature: 0.75,
-        jsonMode: true,
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Prompt: ${options.prompt}\nFormat: ${options.format}\nCinema Style: ${options.cinemaStyle}\nTotal Duration: ${options.targetDurationSec}s`,
-          },
-        ],
-      }),
+    const res = await askFreeChineseAi({
+      model: "openai-fast",
+      temperature: 0.7,
+      timeoutMs: 22000,
+      messages: [
+        { role: "system", content: systemPrompt },
+        {
+          role: "user",
+          content: `Prompt: ${options.prompt}\nFormat: ${options.format}\nCinema Style: ${options.cinemaStyle}\nTotal Duration: ${options.targetDurationSec}s`,
+        },
+      ],
     });
 
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-
-    const data = await res.json();
-    const rawContent: string = data?.choices?.[0]?.message?.content || "";
+    const rawContent: string = res.answer || res.text || "";
     const jsonSliceMatch = rawContent.match(/\[[\s\S]*\]/);
-    const parsed = JSON.parse(jsonSliceMatch ? jsonSliceMatch[0] : rawContent.replace(/```json|```/gi, "").trim());
+    const parsed = JSON.parse(
+      jsonSliceMatch ? jsonSliceMatch[0] : rawContent.replace(/```json|```/gi, "").trim()
+    );
     if (!Array.isArray(parsed) || parsed.length === 0) {
       throw new Error("Empty storyboard response");
     }
@@ -426,8 +415,6 @@ export async function generateStoryboardAuto(
       scenes: generateStoryboardFromPrompt(options),
       engineUsed: "Instant Local Director",
     };
-  } finally {
-    window.clearTimeout(timeout);
   }
 }
 
