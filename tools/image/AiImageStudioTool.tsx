@@ -78,9 +78,7 @@ export default function AiImageStudioTool() {
   const [prompt, setPrompt] = useState<string>(SAMPLE_IDEAS[0]);
   const [styleId, setStyleId] = useState<string>(STYLE_PRESETS[2].id);
   const [ratioId, setRatioId] = useState<string>(ASPECT_RATIOS[0].id);
-  const [seed, setSeed] = useState<number>(() =>
-    Math.floor(100000 + Math.random() * 900000)
-  );
+  const [seed, setSeed] = useState<number>(482910);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [enhancing, setEnhancing] = useState<boolean>(false);
   const [generating, setGenerating] = useState<boolean>(false);
@@ -263,7 +261,7 @@ export default function AiImageStudioTool() {
             {enhancing ? (
               <>
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Enhancing via DeepSeek...</span>
+                <span>Enhancing with AI...</span>
               </>
             ) : (
               <>
