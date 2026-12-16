@@ -109,14 +109,15 @@ function detectIntent(prompt: string, selectedMode: StudioMode): Exclude<StudioM
   const p = prompt.toLowerCase();
 
   if (
-    /\b(video|reel|reels|short|shorts|trailer|animation video|story video)\b/.test(p) ||
+    /\b(video|reel|reels|youtube\s+shorts?|shorts\s+video|trailer|animation\s+video|story\s+video)\b/.test(p) ||
+    /\b(make|create|generate|banao|bana)\b.*\b(short|shorts|video|reel)\b/i.test(p) ||
     /(video\s*banao|reel\s*banao|short\s*banao)/i.test(p)
   ) {
     return "video";
   }
 
   if (
-    /\b(draw|generate an? image|create an? image|make an? image|photo|picture|wallpaper|poster|logo|avatar|illustration|portrait|artwork|thumbnail)\b/.test(
+    /\b(draw|generate\s+an?\s+image|create\s+an?\s+image|make\s+an?\s+image|wallpaper|poster|logo|avatar|illustration|portrait|artwork|thumbnail)\b/.test(
       p
     ) ||
     /(image\s*banao|photo\s*banao|tasveer|pic\s*banao)/i.test(p)
@@ -454,7 +455,7 @@ export default function UnifiedAppStudio() {
           const polish = await askFreeChineseAi({
             model: "openai-fast",
             temperature: 0.7,
-            timeoutMs: 18000,
+            timeoutMs: 14000,
             messages: [
               {
                 role: "system",
@@ -507,14 +508,14 @@ export default function UnifiedAppStudio() {
         const storyboard = await generateStoryboardAuto({
           prompt: promptText,
           format: "reels-shorts",
-          targetDurationSec: 30,
+          targetDurationSec: 15,
           mood,
           cinemaStyle,
         });
 
         setBusyLabel("Fetching visual frames...");
         const dims = ASPECT_MAP[aspect];
-        const enriched = await Promise.all(
+        const fetchAll = Promise.all(
           storyboard.scenes.map(async (scene, idx) => {
             const url = await fetchSceneVisualBlobUrl({
               visualPrompt: scene.visualPrompt,
@@ -526,6 +527,13 @@ export default function UnifiedAppStudio() {
             return { ...scene, imageUrl: url };
           })
         );
+
+        const enriched = await Promise.race<VideoScene[]>([
+          fetchAll,
+          new Promise<VideoScene[]>((resolve) =>
+            window.setTimeout(() => resolve(storyboard.scenes), 10000)
+          ),
+        ]);
 
         setMessages((prev) => [
           ...prev,
