@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@/styles/globals.css";
 import {
+  ADSENSE_CLIENT_ID,
   GITHUB_URL,
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -102,8 +103,20 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const adsenseClient = ADSENSE_CLIENT_ID.trim();
+
   return (
     <html lang="en" className="dark">
+      {adsenseClient ? (
+        <head>
+          <meta name="google-adsense-account" content={adsenseClient} />
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+            crossOrigin="anonymous"
+          />
+        </head>
+      ) : null}
       <body className="antialiased pb-20 lg:pb-0">{children}</body>
     </html>
   );
