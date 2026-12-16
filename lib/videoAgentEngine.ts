@@ -101,6 +101,7 @@ const STOP_WORDS = new Set([
   "you", "are", "was", "will", "have", "has", "banao", "bana", "par", "liye",
   "mein", "hai", "aur", "ek", "ke", "ka", "ki", "ko", "se", "wala", "wali",
   "chahiye", "dikhau", "karo", "kisi", "hum", "tum", "15s", "30s", "45s", "60s",
+  "futuristic", "motivational", "awesome", "amazing", "cool", "latest", "epic",
 ]);
 
 const HINGLISH_TOPIC_MAP: Record<string, string> = {
@@ -214,7 +215,7 @@ function allocateDurations(sceneCount: number, totalTarget: 15 | 30 | 45): numbe
 export function generateStoryboardFromPrompt(options: AgentPromptOptions): VideoScene[] {
   const topic = cleanTopicLabel(options.prompt);
   const keywords = extractKeywords(topic);
-  const focusSubject = keywords.slice(0, 3).join(" ") || "This Story";
+  const focusSubject = keywords.slice(-3).join(" ") || "This Story";
   const countHint = detectListCount(topic);
   const palette = MOOD_PALETTES[options.mood];
   const isHindiHinglish = /\b(hai|hain|kaise|kya|banao|karo|mein|liye|aur|free me|hindi|bhai|ek|ki|me)\b/i.test(
@@ -254,7 +255,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         narration: isHindiHinglish
           ? `Direct app me ${focusSubject} open karo aur 1 click me live result pao.`
           : `Open ${focusSubject} directly with real-time rendering and zero setup.`,
-        visualPrompt: `${focusSubject} technology abstract`,
+        visualPrompt: `${focusSubject} technology`,
       },
       {
         badge: "KEY ADVANTAGE",
@@ -262,7 +263,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         narration: isHindiHinglish
           ? "Aapka kaam turant process hota hai — fast, private aur 100% free."
           : "Everything processes cleanly on your device for instant turnaround.",
-        visualPrompt: `${focusSubject} future light`,
+        visualPrompt: `${focusSubject} light`,
       },
       {
         badge: "CALL TO ACTION",
@@ -318,11 +319,11 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
       },
       {
         badge: "SCENE 02 · BUILD",
-        headline: toHeadlineCase(`INSIDE ${keywords[0] || "THE MOMENT"}`),
+        headline: toHeadlineCase(`INSIDE ${keywords[keywords.length - 1] || keywords[0] || "ACTION"}`),
         narration: isHindiHinglish
-          ? `${focusSubject} ki duniya me tez raftar aur naya energy shuru hota hai.`
+          ? `${focusSubject} ki duniya me tez raftar aur nayi energy shuru hoti hai.`
           : `Shadows shift across the scene as momentum builds before the breakthrough.`,
-        visualPrompt: `${keywords.slice(0, 2).join(" ") || focusSubject}`,
+        visualPrompt: `${keywords.slice(-2).join(" ") || focusSubject}`,
       },
       {
         badge: "SCENE 03 · TURN",
@@ -330,11 +331,11 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         narration: isHindiHinglish
           ? `Ek tez roshni aur action ke saath pura scene badal jata hai.`
           : `A sudden surge of light cuts through the dark, changing everything in an instant.`,
-        visualPrompt: `${keywords.slice(-2).join(" ") || focusSubject}`,
+        visualPrompt: `${keywords.slice(0, 2).join(" ") || focusSubject}`,
       },
       {
         badge: "SCENE 04 · CLIMAX",
-        headline: toHeadlineCase(`${keywords[0] || "PURE"} ACTION`),
+        headline: toHeadlineCase(`${keywords[keywords.length - 1] || "PURE"} ACTION`),
         narration: isHindiHinglish
           ? `Speed, motion aur sound milkar ek zabardast climax banate hain.`
           : `Motion, energy, and sound collide into one unforgettable visual crescendo.`,
@@ -514,7 +515,7 @@ async function queryWikipediaThumbUrls(query: string): Promise<string[]> {
   const apiUrl =
     `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
       query
-    )}&gsrlimit=12&prop=pageimages&piprop=thumbnail&pithumbsize=900&format=json&origin=*`;
+    )}&gsrlimit=12&prop=pageimages&piprop=thumbnail&pithumbsize=500&format=json&origin=*`;
 
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 3500);
@@ -529,7 +530,10 @@ async function queryWikipediaThumbUrls(query: string): Promise<string[]> {
     pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
     return pages
       .map((p) => p.thumbnail?.source || "")
-      .filter((src) => Boolean(src) && !src.toLowerCase().endsWith(".svg"));
+      .filter((src) => {
+        const lower = src.toLowerCase();
+        return Boolean(src) && !lower.includes(".svg") && !lower.includes(".pdf");
+      });
   } catch {
     return [];
   } finally {
@@ -539,7 +543,7 @@ async function queryWikipediaThumbUrls(query: string): Promise<string[]> {
 
 async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 4200);
+  const timer = window.setTimeout(() => controller.abort(), 6000);
   try {
     const res = await fetch(imgUrl, { signal: controller.signal });
     if (!res.ok) return null;
@@ -570,11 +574,10 @@ export async function enrichScenesWithRealVisuals(params: {
   const queries = Array.from(
     new Set(
       [
-        keywords.slice(0, 3).join(" "),
+        keywords.slice(-2).join(" "),
+        keywords.join(" "),
         keywords.slice(0, 2).join(" "),
-        keywords[0] || "",
-        keywords[1] || "",
-        "cyberpunk night city",
+        "motorcycle racing",
       ].filter(Boolean)
     )
   ).slice(0, 3);
@@ -589,11 +592,13 @@ export async function enrichScenesWithRealVisuals(params: {
 
   return Promise.all(
     scenes.map(async (scene, idx) => {
-      const candidate = pool.length > 0 ? pool[idx % pool.length] : null;
-      if (candidate) {
-        const blobUrl = await downloadCorsImageBlobUrl(candidate);
-        if (blobUrl) {
-          return { ...scene, imageUrl: blobUrl };
+      if (pool.length > 0) {
+        for (let attempt = 0; attempt < Math.min(3, pool.length); attempt++) {
+          const candidate = pool[(idx + attempt * scenes.length) % pool.length];
+          const blobUrl = await downloadCorsImageBlobUrl(candidate);
+          if (blobUrl) {
+            return { ...scene, imageUrl: blobUrl };
+          }
         }
       }
       const fallbackBlob = await renderProceduralArtworkBlob({
@@ -624,7 +629,7 @@ export async function fetchSceneVisualBlobUrl(params: {
   if (params.cinemaStyle === "motion-minimal") return null;
 
   const keywords = extractKeywords(params.visualPrompt);
-  const queries = [keywords.slice(0, 3).join(" "), keywords[0] || "neon city"].filter(Boolean);
+  const queries = [keywords.slice(-2).join(" "), keywords[0] || "neon city"].filter(Boolean);
 
   for (const q of queries) {
     const urls = await queryWikipediaThumbUrls(q);
@@ -731,9 +736,8 @@ export async function generateFreeStudioImageBlob(params: {
     // Fall through cleanly
   }
 
-  // Fallback to matching real photography before procedural artwork
   const keywords = extractKeywords(cleanTopicLabel(params.prompt));
-  const q = keywords.slice(0, 3).join(" ");
+  const q = keywords.slice(-2).join(" ");
   const urls = await queryWikipediaThumbUrls(q);
   if (urls.length > 0) {
     try {
