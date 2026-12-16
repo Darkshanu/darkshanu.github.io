@@ -24,6 +24,7 @@ import {
   MoodPreset,
   VideoScene,
   fetchSceneVisualBlobUrl,
+  generateFreeStudioImageBlob,
   generateSrtSubtitles,
   generateStoryboardAuto,
 } from "@/lib/videoAgentEngine";
@@ -50,6 +51,13 @@ interface ChatMessage {
   aspect?: AspectKey;
   error?: boolean;
   createdAt: number;
+}
+
+interface AndroidBridge {
+  saveBase64File?: (dataUrl: string, filename: string, mimeType: string) => void;
+  beginChunkedFile?: (id: string, filename: string, mimeType: string) => void;
+  appendFileChunk?: (id: string, chunk: string) => void;
+  finishChunkedFile?: (id: string) => void;
 }
 
 const MODE_PILLS: Array<{ id: StudioMode; label: string }> = [
@@ -97,7 +105,7 @@ function sanitizeEngineError(raw: unknown): string {
   if (!msg.trim()) {
     return "Workspace is busy right now. Please try again in a moment.";
   }
-  const blocked = /(ovh|qwen|deepseek|kilo|llm7|pollinations|seedance|gpt-oss|nemotron|http|endpoints\.kepler)/i;
+  const blocked = /(ovh|qwen|deepseek|kilo|llm7|pollinations|seedance|gpt-oss|nemotron|aihorde|wikimedia|http|endpoints\.kepler)/i;
   if (blocked.test(msg)) {
     return "Neural engine is temporarily busy. Please tap Retry or send again.";
   }
@@ -109,9 +117,9 @@ function detectIntent(prompt: string, selectedMode: StudioMode): Exclude<StudioM
   const p = prompt.toLowerCase();
 
   if (
-    /\b(video|reel|reels|youtube\s+shorts?|shorts\s+video|trailer|animation\s+video|story\s+video)\b/.test(p) ||
-    /\b(make|create|generate|banao|bana)\b.*\b(short|shorts|video|reel)\b/i.test(p) ||
-    /(video\s*banao|reel\s*banao|short\s*banao)/i.test(p)
+    /\b(video|reel|reels|youtube\s+shorts?|shorts\s+video|trailer|animation\s+video|story\s+video|status\s+video)\b/.test(p) ||
+    /\b(make|create|generate|banao|bana)\b.*\b(short|shorts|video|reel|clip)\b/i.test(p) ||
+    /(video\s*banao|reel\s*banao|short\s*banao|video\s*bana\s*do)/i.test(p)
   ) {
     return "video";
   }
@@ -169,7 +177,31 @@ function parseCodeBlocks(text: string): TextBlock[] {
   return blocks.length > 0 ? blocks : [{ type: "text", content: text }];
 }
 
-function triggerBlobDownload(blob: Blob, filename: string) {
+async function triggerBlobDownload(blob: Blob, filename: string) {
+  const bridge = (window as unknown as { AndroidBlobSaver?: AndroidBridge }).AndroidBlobSaver;
+  if (bridge?.beginChunkedFile && bridge.appendFileChunk && bridge.finishChunkedFile) {
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Read failed"));
+        reader.readAsDataURL(blob);
+      });
+      const commaIdx = dataUrl.indexOf(",");
+      const pureBase64 = commaIdx >= 0 ? dataUrl.substring(commaIdx + 1) : dataUrl;
+      const transferId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const chunkSize = 180000;
+      bridge.beginChunkedFile(transferId, filename, blob.type || "application/octet-stream");
+      for (let i = 0; i < pureBase64.length; i += chunkSize) {
+        bridge.appendFileChunk(transferId, pureBase64.slice(i, i + chunkSize));
+      }
+      bridge.finishChunkedFile(transferId);
+      return;
+    } catch {
+      // Fall through to anchor download
+    }
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -177,7 +209,39 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function createCompatibleRecorder(stream: MediaStream): {
+  recorder: MediaRecorder;
+  ext: string;
+  mimeType: string;
+} {
+  const candidates = [
+    { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
+    { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
+    { mime: "video/webm;codecs=vp8", ext: "webm" },
+    { mime: "video/webm", ext: "webm" },
+    { mime: "video/mp4", ext: "mp4" },
+  ];
+
+  for (const cand of candidates) {
+    if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(cand.mime)) {
+      try {
+        const rec = new MediaRecorder(stream, { mimeType: cand.mime });
+        return { recorder: rec, ext: cand.ext, mimeType: cand.mime };
+      } catch {
+        // Try next codec
+      }
+    }
+  }
+
+  const fallbackRec = new MediaRecorder(stream);
+  return {
+    recorder: fallbackRec,
+    ext: "webm",
+    mimeType: fallbackRec.mimeType || "video/webm",
+  };
 }
 
 function InlineVideoCard({
@@ -267,70 +331,102 @@ function InlineVideoCard({
     const canvas = canvasRef.current;
     if (!canvas || exporting) return;
     if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-      setStatusMsg("Video recording is not supported on this browser.");
+      setStatusMsg("Video export is not supported on this device browser.");
       return;
     }
 
     setExporting(true);
-    setStatusMsg("Rendering video...");
-    const stream = canvas.captureStream(24);
-    const synth = startSynthSoundtrack(124, "cyber-neon");
-    if (synth) {
-      synth.tracks.forEach((tr) => stream.addTrack(tr));
-    }
+    setStatusMsg("Rendering video frames...");
 
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-      ? "video/webm;codecs=vp9,opus"
-      : "video/webm";
-    const chunks: BlobPart[] = [];
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
-    recorder.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
-    };
+    let synth: ReturnType<typeof startSynthSoundtrack> = null;
+    try {
+      const stream = canvas.captureStream(24);
+      let activeSetup: { recorder: MediaRecorder; ext: string; mimeType: string };
 
-    const done = new Promise<void>((resolve) => {
-      recorder.onstop = () => resolve();
-    });
-    recorder.start(250);
-
-    const ctx = canvas.getContext("2d");
-    const fps = 24;
-    const totalFrames = Math.ceil(totalDuration * fps);
-    for (let f = 0; f <= totalFrames; f++) {
-      const t = Math.min(totalDuration, f / fps);
-      cursorRef.current = t;
-      setCurrentTime(t);
-      if (ctx) {
-        const r = resolveAt(t);
-        drawSceneFrame({
-          ctx,
-          w: dims.w,
-          h: dims.h,
-          scene: r.scene,
-          scenes,
-          sceneIndex: r.idx,
-          localTime: r.local,
-          globalTime: t,
-          bpm: 124,
-          imgCache: imgCacheRef.current,
-        });
+      try {
+        synth = startSynthSoundtrack(124, "cyber-neon");
+        if (synth) {
+          synth.tracks.forEach((tr) => stream.addTrack(tr));
+        }
+        activeSetup = createCompatibleRecorder(stream);
+      } catch {
+        // Fallback to video-only stream if Android WebView rejects audio+video muxing
+        if (synth) {
+          await synth.stop();
+          synth = null;
+        }
+        activeSetup = createCompatibleRecorder(canvas.captureStream(24));
       }
-      await new Promise((r) => window.setTimeout(r, 1000 / fps));
+
+      const { recorder, ext, mimeType } = activeSetup;
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      const done = new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+
+      recorder.start(250);
+
+      const ctx = canvas.getContext("2d");
+      const fps = 24;
+      const totalFrames = Math.ceil(totalDuration * fps);
+      for (let f = 0; f <= totalFrames; f++) {
+        const t = Math.min(totalDuration, f / fps);
+        cursorRef.current = t;
+        setCurrentTime(t);
+        if (ctx) {
+          const r = resolveAt(t);
+          drawSceneFrame({
+            ctx,
+            w: dims.w,
+            h: dims.h,
+            scene: r.scene,
+            scenes,
+            sceneIndex: r.idx,
+            localTime: r.local,
+            globalTime: t,
+            bpm: 124,
+            imgCache: imgCacheRef.current,
+          });
+        }
+        await new Promise((r) => window.setTimeout(r, 1000 / fps));
+      }
+
+      if (recorder.state !== "inactive") {
+        recorder.stop();
+      }
+      await done;
+
+      if (chunks.length === 0) {
+        throw new Error("Empty recording buffer");
+      }
+
+      const blob = new Blob(chunks, { type: mimeType || "video/webm" });
+      await triggerBlobDownload(blob, `darkshanu-ai-video-${Date.now()}.${ext}`);
+      setStatusMsg("Video saved to Downloads!");
+    } catch {
+      setStatusMsg("Could not finalize export. Try .SRT or tap Download Video again.");
+    } finally {
+      if (synth) {
+        try {
+          await synth.stop();
+        } catch {
+          // Ignore audio stop errors
+        }
+      }
+      setExporting(false);
     }
-
-    recorder.stop();
-    await done;
-    if (synth) await synth.stop();
-
-    const blob = new Blob(chunks, { type: "video/webm" });
-    triggerBlobDownload(blob, `darkshanu-ai-video-${Date.now()}.webm`);
-    setStatusMsg("Video saved to Downloads!");
-    setExporting(false);
   };
 
-  const handleDownloadSrt = () => {
+  const handleDownloadSrt = async () => {
     const srt = generateSrtSubtitles(scenes);
-    triggerBlobDownload(new Blob([srt], { type: "text/plain;charset=utf-8" }), "darkshanu-captions.srt");
+    await triggerBlobDownload(
+      new Blob([srt], { type: "text/plain;charset=utf-8" }),
+      "darkshanu-captions.srt"
+    );
     setStatusMsg("Captions (.SRT) saved!");
   };
 
@@ -364,7 +460,7 @@ function InlineVideoCard({
 
         <button
           type="button"
-          onClick={handleDownloadWebm}
+          onClick={() => void handleDownloadWebm()}
           disabled={exporting}
           className="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
         >
@@ -383,7 +479,7 @@ function InlineVideoCard({
 
         <button
           type="button"
-          onClick={handleDownloadSrt}
+          onClick={() => void handleDownloadSrt()}
           className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold flex items-center gap-1.5"
         >
           <Captions className="w-3.5 h-3.5" />
@@ -422,7 +518,7 @@ export default function UnifiedAppStudio() {
     try {
       const res = await fetch(imageUrl);
       const blob = await res.blob();
-      triggerBlobDownload(blob, `darkshanu-ai-art-${timestamp}.png`);
+      await triggerBlobDownload(blob, `darkshanu-ai-art-${timestamp}.png`);
     } catch {
       // Ignore blob download failure
     }
@@ -450,37 +546,17 @@ export default function UnifiedAppStudio() {
     try {
       if (intent === "image") {
         setBusyLabel("Creating studio artwork...");
-        let refinedPrompt = promptText;
-        try {
-          const polish = await askFreeChineseAi({
-            model: "openai-fast",
-            temperature: 0.7,
-            timeoutMs: 14000,
-            messages: [
-              {
-                role: "system",
-                content:
-                  "Rewrite the user request into a vivid, clean English visual prompt (under 65 words, no text or watermarks in scene). Return only the prompt.",
-              },
-              { role: "user", content: promptText },
-            ],
-          });
-          if (polish.answer.trim()) refinedPrompt = polish.answer.trim();
-        } catch {
-          // Use raw prompt silently
-        }
-
         const isVertical = /\b(reel|short|wallpaper|story|portrait|9:16)\b/i.test(promptText);
         const w = isVertical ? 720 : 1024;
         const h = isVertical ? 1280 : 1024;
         const seed = Math.floor(100000 + Math.random() * 899999);
-        const imgEndpoint = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-          `${refinedPrompt}, ultra detailed, crisp studio lighting, no watermark`
-        )}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
 
-        const res = await fetch(imgEndpoint);
-        if (!res.ok) throw new Error("Artwork service temporarily busy.");
-        const blob = await res.blob();
+        const blob = await generateFreeStudioImageBlob({
+          prompt: promptText,
+          width: w,
+          height: h,
+          seed,
+        });
         const objectUrl = URL.createObjectURL(blob);
 
         setMessages((prev) => [
@@ -513,7 +589,7 @@ export default function UnifiedAppStudio() {
           cinemaStyle,
         });
 
-        setBusyLabel("Fetching visual frames...");
+        setBusyLabel("Rendering scene visuals...");
         const dims = ASPECT_MAP[aspect];
         const fetchAll = Promise.all(
           storyboard.scenes.map(async (scene, idx) => {
@@ -531,7 +607,7 @@ export default function UnifiedAppStudio() {
         const enriched = await Promise.race<VideoScene[]>([
           fetchAll,
           new Promise<VideoScene[]>((resolve) =>
-            window.setTimeout(() => resolve(storyboard.scenes), 10000)
+            window.setTimeout(() => resolve(storyboard.scenes), 5000)
           ),
         ]);
 
