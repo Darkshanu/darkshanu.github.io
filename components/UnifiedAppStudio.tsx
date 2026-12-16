@@ -23,7 +23,7 @@ import {
   CinemaStyle,
   MoodPreset,
   VideoScene,
-  fetchSceneVisualBlobUrl,
+  enrichScenesWithRealVisuals,
   generateFreeStudioImageBlob,
   generateSrtSubtitles,
   generateStoryboardAuto,
@@ -105,7 +105,7 @@ function sanitizeEngineError(raw: unknown): string {
   if (!msg.trim()) {
     return "Workspace is busy right now. Please try again in a moment.";
   }
-  const blocked = /(ovh|qwen|deepseek|kilo|llm7|pollinations|seedance|gpt-oss|nemotron|aihorde|wikimedia|http|endpoints\.kepler)/i;
+  const blocked = /(ovh|qwen|deepseek|kilo|llm7|pollinations|seedance|gpt-oss|nemotron|aihorde|wikimedia|wikipedia|http|endpoints\.kepler)/i;
   if (blocked.test(msg)) {
     return "Neural engine is temporarily busy. Please tap Retry or send again.";
   }
@@ -350,7 +350,6 @@ function InlineVideoCard({
         }
         activeSetup = createCompatibleRecorder(stream);
       } catch {
-        // Fallback to video-only stream if Android WebView rejects audio+video muxing
         if (synth) {
           await synth.stop();
           synth = null;
@@ -572,7 +571,7 @@ export default function UnifiedAppStudio() {
           },
         ]);
       } else if (intent === "video") {
-        setBusyLabel("Directing scenes & rendering visuals...");
+        setBusyLabel("Directing scenes...");
         const aspect: AspectKey = /\b(16:9|youtube|landscape|wide)\b/i.test(promptText) ? "16:9" : "9:16";
         const mood: MoodPreset = /\b(warm|gold|sunset|motivational)\b/i.test(promptText)
           ? "creator-warm"
@@ -589,27 +588,15 @@ export default function UnifiedAppStudio() {
           cinemaStyle,
         });
 
-        setBusyLabel("Rendering scene visuals...");
+        setBusyLabel("Loading real visual scenes...");
         const dims = ASPECT_MAP[aspect];
-        const fetchAll = Promise.all(
-          storyboard.scenes.map(async (scene, idx) => {
-            const url = await fetchSceneVisualBlobUrl({
-              visualPrompt: scene.visualPrompt,
-              cinemaStyle,
-              width: dims.w,
-              height: dims.h,
-              seed: Date.now() + idx * 17,
-            });
-            return { ...scene, imageUrl: url };
-          })
-        );
-
-        const enriched = await Promise.race<VideoScene[]>([
-          fetchAll,
-          new Promise<VideoScene[]>((resolve) =>
-            window.setTimeout(() => resolve(storyboard.scenes), 5000)
-          ),
-        ]);
+        const enriched = await enrichScenesWithRealVisuals({
+          scenes: storyboard.scenes,
+          topicPrompt: promptText,
+          cinemaStyle,
+          width: dims.w,
+          height: dims.h,
+        });
 
         setMessages((prev) => [
           ...prev,
