@@ -80,15 +80,17 @@ export default function Footer() {
           </ul>
         </div>
 
-        {/* Resources Column */}
+        {/* Resources & Legal Column */}
         <div className="md:col-span-2 space-y-4">
-          <h4 className="font-bold text-xs uppercase tracking-wider text-blue-600 dark:text-blue-400">Open Source</h4>
+          <h4 className="font-bold text-xs uppercase tracking-wider text-blue-600 dark:text-blue-400">Studio &amp; Legal</h4>
           <ul className="space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
+            <li><Link href="/about/" className="hover:text-blue-500 transition-colors">About Studio</Link></li>
+            <li><Link href="/privacy-policy/" className="hover:text-blue-500 transition-colors">Privacy Policy</Link></li>
+            <li><Link href="/terms/" className="hover:text-blue-500 transition-colors">Terms of Service</Link></li>
+            <li><Link href="/contact/" className="hover:text-blue-500 transition-colors">Contact &amp; Support</Link></li>
             <li><a href="https://github.com/Darkshanu/motion-graphics-skills" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">motion-graphics-skills</a></li>
             <li><a href="https://github.com/Darkshanu/web3-agent-skills" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">web3-agent-skills</a></li>
-            <li><a href="https://github.com/Darkshanu/yt-shorts-clipper" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">yt-shorts-clipper</a></li>
-            <li><a href="https://github.com/Darkshanu/ai-rag-knowledge-assistant" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">ai-rag-knowledge-assistant</a></li>
-            <li><Link href="/#faq" className="hover:text-blue-500 transition-colors">FAQ &amp; Privacy</Link></li>
+            <li><Link href="/#faq" className="hover:text-blue-500 transition-colors">FAQ &amp; Helpdesk</Link></li>
           </ul>
         </div>
 
@@ -130,7 +132,11 @@ export default function Footer() {
 
       <div className="max-w-7xl mx-auto px-6 border-t border-blue-500/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-[10px] text-slate-400 font-medium">
         <p>&copy; {new Date().getFullYear()} Darkshanu AI Studio. MIT Open Source &amp; Client-Side Sandboxed.</p>
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-5">
+          <Link href="/about/" className="hover:text-blue-500 transition-colors">About</Link>
+          <Link href="/privacy-policy/" className="hover:text-blue-500 transition-colors">Privacy Policy</Link>
+          <Link href="/terms/" className="hover:text-blue-500 transition-colors">Terms</Link>
+          <Link href="/contact/" className="hover:text-blue-500 transition-colors">Contact</Link>
           <a href="/sitemap.xml" className="hover:text-blue-500 transition-colors">XML Sitemap</a>
           <a href="/robots.txt" className="hover:text-blue-500 transition-colors">Robots.txt</a>
           <a href="https://github.com/Darkshanu" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">GitHub @Darkshanu</a>
