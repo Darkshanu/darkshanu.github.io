@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import Background from "@/components/Background";
 import CustomCursor from "@/components/Cursor";
 import StructuredData from "@/components/StructuredData";
+import AdSlot from "@/components/AdSlot";
 import { onlineUtilities } from "@/data/onlineUtilities";
 import { getFavoriteToolSlugs, recordRecentTool, toggleFavoriteTool } from "@/lib/toolStorage";
 
@@ -235,6 +236,8 @@ export default function ToolContainer({ category, tool }: ToolContainerProps) {
                 </div>
               )}
             </div>
+
+            <AdSlot />
           </div>
         </main>
 
