@@ -35,6 +35,8 @@ import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
@@ -76,7 +78,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " DarkshanuAIApp/2.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " DarkshanuAIApp/2.1");
 
         webView.addJavascriptInterface(new AndroidBlobSaver(), "AndroidBlobSaver");
 
@@ -92,11 +94,9 @@ public class MainActivity extends Activity {
                 String path = uri.getPath();
 
                 if (HOST.equalsIgnoreCase(host)) {
-                    // Keep user strictly inside the unified /studio/ app workspace
                     return path == null || !path.startsWith("/studio");
                 }
 
-                // Do not leak internal repository pages inside the app
                 if (host != null && host.toLowerCase().contains("github.com")) {
                     return true;
                 }
@@ -261,10 +261,24 @@ public class MainActivity extends Activity {
                 + "const reg=window.__blobMap=new Map();"
                 + "const origCreate=URL.createObjectURL.bind(URL);"
                 + "URL.createObjectURL=function(obj){const u=origCreate(obj);if(obj instanceof Blob){reg.set(u,obj);}return u;};"
+                + "function sendDataUrlChunked(dataUrl,outName,mime){"
+                + "  const comma=dataUrl.indexOf(',');"
+                + "  const b64=comma>=0?dataUrl.slice(comma+1):dataUrl;"
+                + "  if(b64.length>180000&&window.AndroidBlobSaver.beginChunkedFile){"
+                + "    const id='tx_'+Date.now();"
+                + "    window.AndroidBlobSaver.beginChunkedFile(id,outName,mime);"
+                + "    for(let i=0;i<b64.length;i+=180000){"
+                + "      window.AndroidBlobSaver.appendFileChunk(id,b64.slice(i,i+180000));"
+                + "    }"
+                + "    window.AndroidBlobSaver.finishChunkedFile(id);"
+                + "  }else{"
+                + "    window.AndroidBlobSaver.saveBase64File(dataUrl,outName,mime);"
+                + "  }"
+                + "}"
                 + "function saveUrl(href,fname){"
                 + "  if(!window.AndroidBlobSaver)return false;"
                 + "  if(href&&href.startsWith('data:')){"
-                + "    window.AndroidBlobSaver.saveBase64File(href,fname||'darkshanu-ai.bin','application/octet-stream');"
+                + "    sendDataUrlChunked(href,fname||'darkshanu-ai.bin','application/octet-stream');"
                 + "    return true;"
                 + "  }"
                 + "  if(href&&href.startsWith('blob:')){"
@@ -274,7 +288,7 @@ public class MainActivity extends Activity {
                 + "    p.then(b=>{"
                 + "      const rd=new FileReader();"
                 + "      rd.onloadend=function(){"
-                + "        window.AndroidBlobSaver.saveBase64File(String(rd.result),outName,b.type||'application/octet-stream');"
+                + "        sendDataUrlChunked(String(rd.result),outName,b.type||'application/octet-stream');"
                 + "      };"
                 + "      rd.readAsDataURL(b);"
                 + "    }).catch(()=>{});"
@@ -317,41 +331,40 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static class PendingTransfer {
+        final String filename;
+        final String mimeType;
+        final StringBuilder base64 = new StringBuilder();
+
+        PendingTransfer(String filename, String mimeType) {
+            this.filename = filename;
+            this.mimeType = mimeType;
+        }
+    }
+
     public class AndroidBlobSaver {
+        private final Map<String, PendingTransfer> transfers = new HashMap<>();
+
         @JavascriptInterface
-        public void saveBase64File(String dataUrl, String filename, String mimeType) {
+        public synchronized void beginChunkedFile(String id, String filename, String mimeType) {
+            transfers.put(id, new PendingTransfer(filename, mimeType));
+        }
+
+        @JavascriptInterface
+        public synchronized void appendFileChunk(String id, String chunk) {
+            PendingTransfer t = transfers.get(id);
+            if (t != null && chunk != null) {
+                t.base64.append(chunk);
+            }
+        }
+
+        @JavascriptInterface
+        public synchronized void finishChunkedFile(String id) {
+            PendingTransfer t = transfers.remove(id);
+            if (t == null) return;
             try {
-                int commaIdx = dataUrl.indexOf(',');
-                String pureBase64 = commaIdx >= 0 ? dataUrl.substring(commaIdx + 1) : dataUrl;
-                byte[] bytes = Base64.decode(pureBase64, Base64.DEFAULT);
-                String safeName = filename.replaceAll("[^a-zA-Z0-9._-]", "_");
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                    values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                    ContentResolver resolver = getContentResolver();
-                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                    if (uri != null) {
-                        try (OutputStream out = resolver.openOutputStream(uri)) {
-                            if (out != null) out.write(bytes);
-                        }
-                    }
-                } else {
-                    File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                    if (!dir.exists()) dir.mkdirs();
-                    File outFile = new File(dir, safeName);
-                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                        fos.write(bytes);
-                    }
-                }
-
-                runOnUiThread(() -> Toast.makeText(
-                        MainActivity.this,
-                        "Saved to Downloads/" + safeName,
-                        Toast.LENGTH_LONG
-                ).show());
+                byte[] bytes = Base64.decode(t.base64.toString(), Base64.DEFAULT);
+                writeBytesToDownloads(bytes, t.filename, t.mimeType);
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(
                         MainActivity.this,
@@ -359,6 +372,53 @@ public class MainActivity extends Activity {
                         Toast.LENGTH_LONG
                 ).show());
             }
+        }
+
+        @JavascriptInterface
+        public void saveBase64File(String dataUrl, String filename, String mimeType) {
+            try {
+                int commaIdx = dataUrl.indexOf(',');
+                String pureBase64 = commaIdx >= 0 ? dataUrl.substring(commaIdx + 1) : dataUrl;
+                byte[] bytes = Base64.decode(pureBase64, Base64.DEFAULT);
+                writeBytesToDownloads(bytes, filename, mimeType);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(
+                        MainActivity.this,
+                        "Save failed: " + e.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show());
+            }
+        }
+
+        private void writeBytesToDownloads(byte[] bytes, String filename, String mimeType) throws Exception {
+            String safeName = filename.replaceAll("[^a-zA-Z0-9._-]", "_");
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                ContentResolver resolver = getContentResolver();
+                Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri != null) {
+                    try (OutputStream out = resolver.openOutputStream(uri)) {
+                        if (out != null) out.write(bytes);
+                    }
+                }
+            } else {
+                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.exists()) dir.mkdirs();
+                File outFile = new File(dir, safeName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                }
+            }
+
+            runOnUiThread(() -> Toast.makeText(
+                    MainActivity.this,
+                    "Saved to Downloads/" + safeName,
+                    Toast.LENGTH_LONG
+            ).show());
         }
     }
 }
