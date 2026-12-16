@@ -78,16 +78,6 @@ const MOOD_PALETTES: Record<MoodPreset, PalettePair[]> = {
   ],
 };
 
-const CINEMA_STYLE_SUFFIX: Record<CinemaStyle, string> = {
-  "seedance-photoreal":
-    "cinematic photorealistic film still, dramatic anamorphic lighting, shallow depth of field, ultra detailed 8k, realistic textures, moody color grading",
-  "donghua-anime":
-    "high budget 3D donghua anime cinema frame, luminous volumetric lighting, crisp studio cel shading, dynamic camera angle, ethereal particles",
-  "cyber-neon":
-    "futuristic neon cyberpunk metropolis, wet reflective asphalt, volumetric fog, cyan and magenta rim lighting, ultra crisp 8k",
-  "motion-minimal": "",
-};
-
 const BACKDROPS: BackdropStyle[] = [
   "aurora",
   "cyber-grid",
@@ -220,33 +210,33 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         badge: "LAUNCH HOOK",
         headline: toHeadlineCase(`MEET ${focusSubject}`),
         narration: isHindiHinglish
-          ? `Ab slow tools bhool jao — ${focusSubject} se kaam seconds me complete hota hai.`
+          ? `Ab slow steps bhool jao — ${focusSubject} se kaam seconds me complete hota hai.`
           : `Stop wasting hours on clunky workflows. Meet ${focusSubject}, built for instant speed.`,
-        visualPrompt: `wide establishing cinematic shot representing ${topic}, glowing futuristic workspace`,
+        visualPrompt: `${focusSubject} futuristic city neon lights`,
       },
       {
-        badge: "THE PROBLEM",
+        badge: "THE CHALLENGE",
         headline: "TOO MANY TABS & FEES",
         narration: isHindiHinglish
           ? "Har kaam ke liye alag paid subscription aur login ab bilkul zaroori nahi."
-          : "Juggling expensive subscriptions, logins, and slow exports kills momentum every single day.",
-        visualPrompt: `dramatic moody close-up of overwhelmed creator desk at midnight, glowing screens`,
+          : "Juggling expensive subscriptions, logins, and slow exports kills momentum every day.",
+        visualPrompt: `night desk neon workspace city reflections`,
       },
       {
         badge: "CORE ENGINE",
         headline: "ZERO SETUP POWER",
         narration: isHindiHinglish
-          ? `Direct browser me ${focusSubject} open karo aur 1 click me live result pao.`
-          : `Open ${focusSubject} directly in your browser with real-time rendering and zero install.`,
-        visualPrompt: `sleek luminous AI hologram interface rendering ${topic} in mid-air`,
+          ? `Direct app me ${focusSubject} open karo aur 1 click me live result pao.`
+          : `Open ${focusSubject} directly with real-time rendering and zero setup.`,
+        visualPrompt: `abstract glowing light waves hologram technology`,
       },
       {
         badge: "KEY ADVANTAGE",
         headline: toHeadlineCase(`${keywords[0] || "FAST"} + PRIVACY FIRST`),
         narration: isHindiHinglish
-          ? "Aapka data aapke browser me hi rehta hai — fast, private aur 100% free."
-          : "Everything processes cleanly on your device for instant turnaround and total privacy.",
-        visualPrompt: `minimalist crystalline glass sphere protecting glowing digital core, clean studio light`,
+          ? "Aapka kaam turant process hota hai — fast, private aur 100% free."
+          : "Everything processes cleanly on your device for instant turnaround.",
+        visualPrompt: `crystal glowing geometric light digital core`,
       },
       {
         badge: "CALL TO ACTION",
@@ -254,7 +244,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         narration: isHindiHinglish
           ? "Abhi open karo aur apna pehla video free me export karo."
           : "Try it today, create your first project, and export in seconds for free.",
-        visualPrompt: `heroic low-angle sunrise shot over modern futuristic city skyline, inspiring mood`,
+        visualPrompt: `sunrise city skyline golden clouds horizon`,
       },
     ];
   } else if (countHint && countHint >= 3) {
@@ -265,13 +255,13 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
       narration: isHindiHinglish
         ? `Zyadatar log ${focusSubject} me galti karte hain — ye ${countHint} steps sab badal denge.`
         : `Most people miss the easiest edge in ${focusSubject}. Watch these ${countHint} proven steps.`,
-      visualPrompt: `dramatic cinematic opening shot for ${topic}, atmospheric volumetric light`,
+      visualPrompt: `${focusSubject} atmospheric dramatic lighting`,
     });
     const labels = [
-      ["SMART AUTOMATION", "Automate repetitive setup first so most of the heavy lifting finishes in seconds.", "sleek robotic light trails automating workflow"],
-      ["CUT HIDDEN FRICTION", "Remove manual formatting and slow clutter to keep execution crystal clear.", "sharp minimalist geometric laser cutting through fog"],
-      ["SYSTEMIZE OUTPUT", "Use reusable presets and fast exports so every result stays sharp.", "high-tech control room displaying clean synchronized visuals"],
-      ["COMPOUND DAILY", "Repeat the exact checklist daily and track measurable gains within one week.", "climber reaching glowing mountain peak above clouds at dawn"],
+      ["SMART AUTOMATION", "Automate repetitive setup first so most of the heavy lifting finishes in seconds.", "robotic light trails skyline"],
+      ["CUT HIDDEN FRICTION", "Remove manual formatting and slow clutter to keep execution crystal clear.", "minimalist geometric beam fog"],
+      ["SYSTEMIZE OUTPUT", "Use reusable presets and fast exports so every result stays sharp.", "modern studio control room lights"],
+      ["COMPOUND DAILY", "Repeat the exact checklist daily and track measurable gains within one week.", "mountain peak clouds sunrise"],
     ];
     for (let i = 0; i < stepTotal; i++) {
       const kw = keywords[i % Math.max(1, keywords.length)] || `Step ${i + 1}`;
@@ -279,7 +269,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         badge: `STEP 0${i + 1}`,
         headline: toHeadlineCase(`#${i + 1} ${labels[i][0]}`),
         narration: `${kw.toUpperCase()}: ${labels[i][1]}`,
-        visualPrompt: `${labels[i][2]} related to ${focusSubject}`,
+        visualPrompt: `${labels[i][2]} ${focusSubject}`,
       });
     }
     drafts.push({
@@ -288,7 +278,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
       narration: isHindiHinglish
         ? "Video save karo aur share karo kisi dost ke saath jo ise use kar sake."
         : "Save this reel for later and follow for more breakdowns every week.",
-      visualPrompt: `inspiring golden hour wide shot looking toward bright horizon`,
+      visualPrompt: `golden hour sunset bright horizon`,
     });
   } else {
     drafts = [
@@ -298,25 +288,25 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         narration: isHindiHinglish
           ? `Dekhiye ${focusSubject} ki ye kahani jo aapko bilkul end tak rok legi.`
           : `Step inside the world of ${focusSubject} — every frame tells a story.`,
-        visualPrompt: `dramatic wide establishing cinematic shot of ${topic}`,
+        visualPrompt: `${focusSubject} night neon rain`,
       },
       {
         badge: "SCENE 02 · BUILD",
         headline: toHeadlineCase(`INSIDE ${keywords[0] || "THE MOMENT"}`),
         narration: `Shadows shift across the skyline as tension rises before the breakthrough arrives.`,
-        visualPrompt: `medium tracking shot focusing on main subject of ${topic}, dynamic depth`,
+        visualPrompt: `${keywords[0] || "futuristic"} city street reflections`,
       },
       {
         badge: "SCENE 03 · TURN",
         headline: toHeadlineCase(`${keywords[1] || "SPARK"} IGNITES`),
         narration: `A sudden surge of light cuts through the dark, changing everything in an instant.`,
-        visualPrompt: `close-up dramatic action shot of ${topic}, intense rim lighting and particles`,
+        visualPrompt: `${keywords[1] || "neon"} glowing lights rain`,
       },
       {
         badge: "SCENE 04 · CLIMAX",
         headline: toHeadlineCase(`${keywords[2] || "PURE"} CINEMA`),
         narration: `Motion, energy, and sound collide into one unforgettable visual crescendo.`,
-        visualPrompt: `epic heroic climax frame of ${topic}, sweeping dynamic angle`,
+        visualPrompt: `${focusSubject} epic sunset aurora`,
       },
       {
         badge: "SCENE 05 · OUTRO",
@@ -324,7 +314,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         narration: isHindiHinglish
           ? "Agar video pasand aaya toh save karo aur next topic comment karo!"
           : "Save this creation and drop your next prompt in the comments below!",
-        visualPrompt: `calm atmospheric aftermath of ${topic}, glowing embers fading into twilight`,
+        visualPrompt: `twilight skyline calm stars horizon`,
       },
     ];
   }
@@ -351,8 +341,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
 }
 
 /**
- * Generates an AI-directed multi-shot storyboard using free keyless OpenAI-compatible
- * endpoints (OVHcloud Qwen / Kilo Code / LLM7), with instant fallback to the deterministic engine.
+ * Generates an AI-directed multi-shot storyboard capped at 5s so users never wait on stalled APIs.
  */
 export async function generateStoryboardAuto(
   options: AgentPromptOptions
@@ -360,23 +349,30 @@ export async function generateStoryboardAuto(
   const targetShots = options.targetDurationSec === 15 ? 4 : options.targetDurationSec === 30 ? 5 : 6;
 
   const systemPrompt =
-    "You are an elite Chinese Cinema & Viral Shorts Director (Seedance style). Return ONLY a raw JSON array (no markdown fences) of objects: " +
-    `[{"badge":"SCENE 01","headline":"3-4 PUNCHY WORDS","narration":"Natural 9-14 word caption matching prompt language.","visualPrompt":"Detailed vivid visual scene description with camera angle & lighting, no text in image.","durationSec":6}]. ` +
+    "You are an elite Cinema & Viral Shorts Director. Return ONLY a raw JSON array (no markdown fences) of objects: " +
+    `[{"badge":"SCENE 01","headline":"3-4 PUNCHY WORDS","narration":"Natural 9-14 word caption matching prompt language.","visualPrompt":"3-5 concise visual keywords in English","durationSec":4}]. ` +
     `Create ${targetShots} connected scenes totaling ~${options.targetDurationSec}s.`;
 
   try {
-    const res = await askFreeChineseAi({
+    const aiPromise = askFreeChineseAi({
       model: "openai-fast",
       temperature: 0.7,
-      timeoutMs: 22000,
+      timeoutMs: 4800,
       messages: [
         { role: "system", content: systemPrompt },
         {
           role: "user",
-          content: `Prompt: ${options.prompt}\nFormat: ${options.format}\nCinema Style: ${options.cinemaStyle}\nTotal Duration: ${options.targetDurationSec}s`,
+          content: `Prompt: ${options.prompt}\nFormat: ${options.format}\nTotal Duration: ${options.targetDurationSec}s`,
         },
       ],
     });
+
+    const res = await Promise.race([
+      aiPromise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Director timeout")), 5000)
+      ),
+    ]);
 
     const rawContent: string = res.answer || res.text || "";
     const jsonSliceMatch = rawContent.match(/\[[\s\S]*\]/);
@@ -397,7 +393,7 @@ export async function generateStoryboardAuto(
         headline: String(item.headline || `SHOT ${idx + 1}`).toUpperCase().slice(0, 38),
         narration: String(item.narration || "").trim() || options.prompt,
         visualPrompt: String(item.visualPrompt || options.prompt).trim(),
-        durationSec: Math.max(2, Math.min(12, Number(item.durationSec) || 6)),
+        durationSec: Math.max(2, Math.min(12, Number(item.durationSec) || 4)),
         backdrop: BACKDROPS[idx % BACKDROPS.length],
         camera: CAMERAS[idx % CAMERAS.length],
         primaryColor: colors.primary,
@@ -419,8 +415,182 @@ export async function generateStoryboardAuto(
 }
 
 /**
- * Fetches a free anonymous AI-generated scene frame as a same-origin blob URL
- * so HTML5 <canvas> and MediaRecorder export never hit CORS taint issues.
+ * Generates an instant crisp procedural scene artwork PNG Blob on HTML5 Canvas (< 30ms).
+ * Guarantees videos and studio art always have rich layered backdrops with zero network/payment failures.
+ */
+export async function renderProceduralArtworkBlob(params: {
+  prompt: string;
+  cinemaStyle: CinemaStyle;
+  width: number;
+  height: number;
+  seed?: number;
+}): Promise<Blob> {
+  const { width: w, height: h, cinemaStyle } = params;
+  const seed = params.seed ?? 1337;
+  const rand = (n: number) => {
+    const x = Math.sin(seed * 9301 + n * 49297 + 233) * 10000;
+    return x - Math.floor(x);
+  };
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return new Blob([], { type: "image/png" });
+  }
+
+  const isWarm = cinemaStyle === "donghua-anime" || /\b(sun|gold|warm|temple|sunset|fire)\b/i.test(params.prompt);
+  const topColor = isWarm ? "#1a0b2e" : "#04081a";
+  const midColor = isWarm ? "#6d1d57" : "#0e1d44";
+  const glowColor = isWarm ? "#f59e0b" : "#22d3ee";
+  const secGlow = isWarm ? "#ec4899" : "#818cf8";
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, topColor);
+  sky.addColorStop(0.55, midColor);
+  sky.addColorStop(1, "#02040a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // Volumetric celestial orb
+  const sunX = w * (0.35 + rand(1) * 0.3);
+  const sunY = h * (0.3 + rand(2) * 0.2);
+  const orbGrad = ctx.createRadialGradient(sunX, sunY, w * 0.03, sunX, sunY, w * 0.55);
+  orbGrad.addColorStop(0, "#ffffff");
+  orbGrad.addColorStop(0.18, glowColor);
+  orbGrad.addColorStop(0.5, secGlow + "55");
+  orbGrad.addColorStop(1, "transparent");
+  ctx.fillStyle = orbGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Diagonal volumetric light beams
+  ctx.save();
+  for (let b = 0; b < 5; b++) {
+    ctx.fillStyle = b % 2 === 0 ? glowColor + "14" : secGlow + "14";
+    ctx.beginPath();
+    const rx = sunX + (rand(b + 10) - 0.5) * w * 0.25;
+    ctx.moveTo(rx, 0);
+    ctx.lineTo(rx + w * 0.14, 0);
+    ctx.lineTo(rx - w * 0.22 + (b - 2) * w * 0.25, h);
+    ctx.lineTo(rx - w * 0.44 + (b - 2) * w * 0.25, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Starfield / neon embers
+  ctx.save();
+  for (let s = 0; s < 75; s++) {
+    const sx = rand(s + 30) * w;
+    const sy = rand(s + 130) * h * 0.72;
+    const sr = 0.8 + rand(s + 230) * 2.2;
+    ctx.fillStyle = s % 3 === 0 ? glowColor : "#e2e8f0";
+    ctx.globalAlpha = 0.25 + rand(s + 330) * 0.65;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Layered distant mountains or futuristic skyline
+  const isCity = /\b(city|cyber|tokyo|street|rain|samurai|neon|robot|tech)\b/i.test(params.prompt);
+  const horizonY = h * 0.68;
+
+  if (isCity) {
+    ctx.fillStyle = "#060b19";
+    const cols = 14;
+    const colW = w / cols;
+    for (let c = 0; c < cols; c++) {
+      const bh = h * (0.14 + rand(c + 400) * 0.34);
+      const bx = c * colW;
+      const by = horizonY - bh + h * 0.08;
+      ctx.fillStyle = c % 2 === 0 ? "#050914" : "#091024";
+      ctx.fillRect(bx, by, colW + 2, h - by);
+
+      // Neon window strips
+      ctx.fillStyle = c % 3 === 0 ? glowColor + "55" : secGlow + "44";
+      for (let wy = by + 12; wy < horizonY; wy += 16) {
+        if (rand(c * 20 + wy) > 0.35) {
+          ctx.fillRect(bx + colW * 0.2, wy, colW * 0.6, 4);
+        }
+      }
+    }
+  } else {
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.beginPath();
+      const baseY = horizonY - (2 - layer) * h * 0.07;
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, baseY);
+      const steps = 8;
+      for (let i = 1; i <= steps; i++) {
+        const px = (w / steps) * i;
+        const py = baseY + (rand(layer * 50 + i) - 0.5) * h * 0.14;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fillStyle = layer === 0 ? "#0f172a" : layer === 1 ? "#070d1f" : "#030612";
+      ctx.fill();
+    }
+  }
+
+  // Wet ground neon horizon reflection
+  const refl = ctx.createLinearGradient(0, horizonY, 0, h);
+  refl.addColorStop(0, glowColor + "44");
+  refl.addColorStop(0.25, "rgba(2, 6, 23, 0.85)");
+  refl.addColorStop(1, "#020308");
+  ctx.fillStyle = refl;
+  ctx.fillRect(0, horizonY, w, h - horizonY);
+
+  return await new Promise<Blob>((resolve) => {
+    canvas.toBlob((blob) => resolve(blob || new Blob([], { type: "image/png" })), "image/png");
+  });
+}
+
+async function fetchWikimediaPhotoBlob(keywords: string): Promise<string | null> {
+  if (!keywords.trim()) return null;
+  const searchUrl =
+    `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      keywords
+    )}&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url|mime&iiurlwidth=720&format=json&origin=*`;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 3800);
+
+  try {
+    const res = await fetch(searchUrl, { signal: controller.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || {}) as Array<{
+      imageinfo?: Array<{ thumburl?: string; url?: string; mime?: string }>;
+    }>;
+
+    for (const p of pages) {
+      const info = p.imageinfo?.[0];
+      const imgUrl = info?.thumburl || info?.url;
+      const mime = info?.mime || "";
+      if (imgUrl && /^image\/(jpeg|png|webp)$/i.test(mime)) {
+        const imgRes = await fetch(imgUrl, { signal: controller.signal });
+        if (imgRes.ok) {
+          const blob = await imgRes.blob();
+          if (blob.type.startsWith("image/") && blob.size > 2048) {
+            return URL.createObjectURL(blob);
+          }
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * Fetches a free CORS-safe scene visual as a same-origin blob URL with instant procedural artwork fallback.
  */
 export async function fetchSceneVisualBlobUrl(params: {
   visualPrompt: string;
@@ -431,27 +601,113 @@ export async function fetchSceneVisualBlobUrl(params: {
 }): Promise<string | null> {
   if (params.cinemaStyle === "motion-minimal") return null;
 
-  const styleTags = CINEMA_STYLE_SUFFIX[params.cinemaStyle];
-  const fullPrompt = `${params.visualPrompt}, ${styleTags}, no watermark, no text, clean frame`;
-  const seed = params.seed ?? Math.floor(Math.random() * 999999);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-    fullPrompt
-  )}?width=${params.width}&height=${params.height}&nologo=true&seed=${seed}`;
+  const keywords = extractKeywords(params.visualPrompt).slice(0, 3).join(" ");
+  const wikiUrl = await fetchWikimediaPhotoBlob(keywords);
+  if (wikiUrl) return wikiUrl;
 
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 22000);
+  const artBlob = await renderProceduralArtworkBlob({
+    prompt: params.visualPrompt,
+    cinemaStyle: params.cinemaStyle,
+    width: params.width,
+    height: params.height,
+    seed: params.seed,
+  });
+  return artBlob.size > 0 ? URL.createObjectURL(artBlob) : null;
+}
+
+/**
+ * Generates an image via AI Horde (keyless free community GPU cluster) with fast procedural artwork fallback.
+ */
+export async function generateFreeStudioImageBlob(params: {
+  prompt: string;
+  width: number;
+  height: number;
+  seed?: number;
+}): Promise<Blob> {
+  const align64 = (n: number) => Math.max(512, Math.min(1024, Math.round(n / 64) * 64));
+  const w = align64(params.width >= params.height ? 512 : 512);
+  const h = align64(params.height > params.width ? 768 : 512);
 
   try {
-    const res = await fetch(url, { method: "GET", signal: controller.signal });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (!blob.type.startsWith("image/") || blob.size < 1024) return null;
-    return URL.createObjectURL(blob);
+    const submitRes = await fetch("https://aihorde.net/api/v2/generate/async", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: "0000000000",
+        "Client-Agent": "DarkshanuAI:2.0:https://darkshanu.github.io",
+      },
+      body: JSON.stringify({
+        prompt: `${params.prompt}, ultra detailed, crisp lighting`,
+        nsfw: false,
+        censor_nsfw: true,
+        r2: true,
+        params: {
+          width: w,
+          height: h,
+          steps: 20,
+          n: 1,
+        },
+        models: [
+          "ICBINP - I Can't Believe It's Not Photography",
+          "Animagine XL",
+          "Deliberate",
+          "stable_diffusion",
+        ],
+      }),
+    });
+
+    if (submitRes.ok) {
+      const submitted = (await submitRes.json()) as { id?: string };
+      if (submitted.id) {
+        const deadline = Date.now() + 18000;
+        while (Date.now() < deadline) {
+          await new Promise((r) => window.setTimeout(r, 2200));
+          const checkRes = await fetch(
+            `https://aihorde.net/api/v2/generate/check/${submitted.id}`
+          );
+          if (!checkRes.ok) break;
+          const check = (await checkRes.json()) as {
+            done?: boolean;
+            wait_time?: number;
+            faulted?: boolean;
+          };
+          if (check.faulted) break;
+          if (!check.done && typeof check.wait_time === "number" && check.wait_time > 35) {
+            break;
+          }
+          if (check.done) {
+            const statusRes = await fetch(
+              `https://aihorde.net/api/v2/generate/status/${submitted.id}`
+            );
+            if (statusRes.ok) {
+              const status = (await statusRes.json()) as {
+                generations?: Array<{ img?: string }>;
+              };
+              const imgUrl = status.generations?.[0]?.img;
+              if (imgUrl) {
+                const fileRes = await fetch(imgUrl);
+                if (fileRes.ok) {
+                  const blob = await fileRes.blob();
+                  if (blob.size > 1024) return blob;
+                }
+              }
+            }
+            break;
+          }
+        }
+      }
+    }
   } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timeout);
+    // Fall through cleanly to local artwork renderer
   }
+
+  return renderProceduralArtworkBlob({
+    prompt: params.prompt,
+    cinemaStyle: "cyber-neon",
+    width: params.width,
+    height: params.height,
+    seed: params.seed,
+  });
 }
 
 function formatSrtTime(totalSeconds: number): string {
