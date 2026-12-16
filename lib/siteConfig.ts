@@ -18,6 +18,16 @@ export const SITE_DESCRIPTION =
 
 export const GITHUB_USERNAME = "Darkshanu";
 export const GITHUB_URL = "https://github.com/Darkshanu";
+export const CONTACT_ISSUES_URL =
+  "https://github.com/Darkshanu/darkshanu.github.io/issues";
+
+/**
+ * Monetization Configuration
+ * Paste your Google AdSense Publisher ID (e.g. "ca-pub-1234567890123456")
+ * and optional Display Ad Slot ID once approved, then commit & redeploy.
+ */
+export const ADSENSE_CLIENT_ID = "";
+export const ADSENSE_TOOL_SLOT_ID = "";
 
 export interface GitHubRepoProject {
   id: string;
