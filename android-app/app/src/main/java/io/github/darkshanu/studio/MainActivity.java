@@ -15,7 +15,9 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -24,7 +26,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -35,51 +39,34 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
 
     private static final String HOST = "darkshanu.github.io";
-    private static final String URL_VIDEO = "https://" + HOST + "/tools/web3-motion/ai-video-studio/";
-    private static final String URL_CHAT = "https://" + HOST + "/tools/developer/ai-chat/";
-    private static final String URL_HOME = "https://" + HOST + "/";
+    private static final String APP_URL = "https://" + HOST + "/studio/?apk=1";
     private static final int FILE_CHOOSER_REQ = 1001;
 
     private WebView webView;
+    private LinearLayout splashOverlay;
+    private LinearLayout offlineOverlay;
     private ValueCallback<Uri[]> filePathCallback;
+    private boolean hasMainFrameError = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        Window window = getWindow();
+        if (window != null) {
+            window.setStatusBarColor(Color.parseColor("#030712"));
+            window.setNavigationBarColor(Color.parseColor("#030712"));
+        }
+
+        FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#030712"));
-
-        // Lightweight native navigation bar for easy 1-tap switching on mobile
-        LinearLayout topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setBackgroundColor(Color.parseColor("#0b1120"));
-        int padH = dp(10);
-        int padV = dp(8);
-        topBar.setPadding(padH, padV, padH, padV);
-
-        topBar.addView(createNavButton("AI Video", URL_VIDEO, "#22d3ee"));
-        topBar.addView(createNavButton("Free Chat", URL_CHAT, "#94a3b8"));
-        topBar.addView(createNavButton("All Tools", URL_HOME, "#94a3b8"));
-
-        TextView reloadBtn = new TextView(this);
-        reloadBtn.setText("↻");
-        reloadBtn.setTextColor(Color.parseColor("#e2e8f0"));
-        reloadBtn.setTextSize(16);
-        reloadBtn.setPadding(dp(12), dp(4), dp(8), dp(4));
-        reloadBtn.setOnClickListener(v -> {
-            if (webView != null) webView.reload();
-        });
-        topBar.addView(reloadBtn);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#030712"));
-        LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        webView.setLayoutParams(webParams);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -89,21 +76,34 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
+        settings.setUserAgentString(settings.getUserAgentString() + " DarkshanuAIApp/2.0");
 
         webView.addJavascriptInterface(new AndroidBlobSaver(), "AndroidBlobSaver");
+
+        splashOverlay = buildSplashOverlay();
+        offlineOverlay = buildOfflineOverlay();
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri != null && HOST.equalsIgnoreCase(uri.getHost())) {
-                    return false;
+                if (uri == null) return true;
+                String host = uri.getHost();
+                String path = uri.getPath();
+
+                if (HOST.equalsIgnoreCase(host)) {
+                    // Keep user strictly inside the unified /studio/ app workspace
+                    return path == null || !path.startsWith("/studio");
                 }
-                if (uri != null) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (Exception ignored) {
-                    }
+
+                // Do not leak internal repository pages inside the app
+                if (host != null && host.toLowerCase().contains("github.com")) {
+                    return true;
+                }
+
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {
                 }
                 return true;
             }
@@ -112,14 +112,18 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 injectBlobDownloadHook();
+                if (!hasMainFrameError) {
+                    splashOverlay.setVisibility(View.GONE);
+                    offlineOverlay.setVisibility(View.GONE);
+                }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
-                    Toast.makeText(MainActivity.this,
-                            "Check internet connection and tap ↻ to retry.",
-                            Toast.LENGTH_LONG).show();
+                    hasMainFrameError = true;
+                    splashOverlay.setVisibility(View.GONE);
+                    offlineOverlay.setVisibility(View.VISIBLE);
                 }
             }
         });
@@ -161,28 +165,89 @@ public class MainActivity extends Activity {
             }
         });
 
-        root.addView(topBar);
         root.addView(webView);
+        root.addView(splashOverlay);
+        root.addView(offlineOverlay);
         setContentView(root);
 
-        webView.loadUrl(URL_VIDEO);
+        hasMainFrameError = false;
+        webView.loadUrl(APP_URL);
     }
 
-    private TextView createNavButton(String title, String targetUrl, String hexColor) {
-        TextView btn = new TextView(this);
-        btn.setText(title);
-        btn.setTextColor(Color.parseColor(hexColor));
-        btn.setTextSize(13);
-        btn.setTypeface(Typeface.DEFAULT_BOLD);
-        btn.setGravity(Gravity.CENTER);
-        btn.setPadding(dp(10), dp(6), dp(10), dp(6));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        btn.setLayoutParams(lp);
-        btn.setOnClickListener(v -> {
-            if (webView != null) webView.loadUrl(targetUrl);
+    private LinearLayout buildSplashOverlay() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.parseColor("#030712"));
+        box.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView title = new TextView(this);
+        title.setText("Darkshanu AI");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(26);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("One AI for Everything");
+        subtitle.setTextColor(Color.parseColor("#22d3ee"));
+        subtitle.setTextSize(13);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, dp(6), 0, dp(20));
+
+        ProgressBar spinner = new ProgressBar(this);
+
+        box.addView(title);
+        box.addView(subtitle);
+        box.addView(spinner);
+        return box;
+    }
+
+    private LinearLayout buildOfflineOverlay() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.parseColor("#030712"));
+        box.setPadding(dp(28), dp(28), dp(28), dp(28));
+        box.setVisibility(View.GONE);
+        box.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView title = new TextView(this);
+        title.setText("Connection Required");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+
+        TextView desc = new TextView(this);
+        desc.setText("Please connect to the internet and tap Retry.");
+        desc.setTextColor(Color.parseColor("#94a3b8"));
+        desc.setTextSize(14);
+        desc.setGravity(Gravity.CENTER);
+        desc.setPadding(0, dp(8), 0, dp(20));
+
+        TextView retry = new TextView(this);
+        retry.setText("Retry");
+        retry.setTextColor(Color.WHITE);
+        retry.setTextSize(14);
+        retry.setTypeface(Typeface.DEFAULT_BOLD);
+        retry.setBackgroundColor(Color.parseColor("#0891b2"));
+        retry.setPadding(dp(28), dp(12), dp(28), dp(12));
+        retry.setOnClickListener(v -> {
+            hasMainFrameError = false;
+            offlineOverlay.setVisibility(View.GONE);
+            splashOverlay.setVisibility(View.VISIBLE);
+            webView.loadUrl(APP_URL);
         });
-        return btn;
+
+        box.addView(title);
+        box.addView(desc);
+        box.addView(retry);
+        return box;
     }
 
     private int dp(int value) {
@@ -196,23 +261,36 @@ public class MainActivity extends Activity {
                 + "const reg=window.__blobMap=new Map();"
                 + "const origCreate=URL.createObjectURL.bind(URL);"
                 + "URL.createObjectURL=function(obj){const u=origCreate(obj);if(obj instanceof Blob){reg.set(u,obj);}return u;};"
-                + "const origClick=HTMLAnchorElement.prototype.click;"
-                + "HTMLAnchorElement.prototype.click=function(){"
-                + "  if(this.href&&this.href.startsWith('blob:')&&window.AndroidBlobSaver){"
-                + "    const fname=this.download||('darkshanu-'+Date.now()+'.webm');"
-                + "    const cached=reg.get(this.href);"
-                + "    const p=cached?Promise.resolve(cached):fetch(this.href).then(r=>r.blob());"
+                + "function saveUrl(href,fname){"
+                + "  if(!window.AndroidBlobSaver)return false;"
+                + "  if(href&&href.startsWith('data:')){"
+                + "    window.AndroidBlobSaver.saveBase64File(href,fname||'darkshanu-ai.bin','application/octet-stream');"
+                + "    return true;"
+                + "  }"
+                + "  if(href&&href.startsWith('blob:')){"
+                + "    const outName=fname||('darkshanu-ai-'+Date.now()+'.webm');"
+                + "    const cached=reg.get(href);"
+                + "    const p=cached?Promise.resolve(cached):fetch(href).then(r=>r.blob());"
                 + "    p.then(b=>{"
                 + "      const rd=new FileReader();"
                 + "      rd.onloadend=function(){"
-                + "        window.AndroidBlobSaver.saveBase64File(String(rd.result),fname,b.type||'video/webm');"
+                + "        window.AndroidBlobSaver.saveBase64File(String(rd.result),outName,b.type||'application/octet-stream');"
                 + "      };"
                 + "      rd.readAsDataURL(b);"
                 + "    }).catch(()=>{});"
-                + "    return;"
+                + "    return true;"
                 + "  }"
+                + "  return false;"
+                + "}"
+                + "const origClick=HTMLAnchorElement.prototype.click;"
+                + "HTMLAnchorElement.prototype.click=function(){"
+                + "  if(saveUrl(this.href,this.download))return;"
                 + "  return origClick.apply(this,arguments);"
                 + "};"
+                + "document.addEventListener('click',function(ev){"
+                + "  const a=ev.target&&ev.target.closest?ev.target.closest('a[download]'):null;"
+                + "  if(a&&saveUrl(a.href,a.download)){ev.preventDefault();}"
+                + "},true);"
                 + "})();";
         webView.evaluateJavascript(js, null);
     }
