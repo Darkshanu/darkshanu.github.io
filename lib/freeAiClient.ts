@@ -14,27 +14,31 @@ export interface FreeAiModelOption {
 export const FREE_AI_MODELS: FreeAiModelOption[] = [
   {
     id: "deepseek-reasoning",
-    label: "DeepSeek R1",
+    label: "DeepSeek / R1 Logic",
     badge: "Reasoning",
-    description: "Step-by-step chain-of-thought logic, math & complex problem solving.",
+    description:
+      "Step-by-step chain-of-thought reasoning via Qwen 3.5 397B & Nemotron Reasoning (zero login).",
   },
   {
     id: "deepseek",
-    label: "DeepSeek V3",
-    badge: "Smart Chat",
-    description: "Fast all-round intelligence for Hindi, Hinglish, scripts & writing.",
+    label: "Qwen 3.5 397B Chat",
+    badge: "Chinese MoE",
+    description:
+      "Flagship Chinese open-weights AI for Hinglish, Hindi, scripts, analysis & smart chat.",
   },
   {
     id: "qwen-coder",
-    label: "Qwen 2.5 Coder",
+    label: "Qwen 3.8 Coder",
     badge: "Code Pro",
-    description: "Chinese open-weights coding powerhouse for React, Python, SQL & bugs.",
+    description:
+      "Chinese Qwen coding powerhouse for React, Next.js, Python, DSA, SQL & bug fixes.",
   },
   {
     id: "openai-fast",
-    label: "Fast AI",
+    label: "Lightning Free AI",
     badge: "Instant",
-    description: "Ultra-low latency general assistant & reliable automatic fallback.",
+    description:
+      "Ultra-fast general AI via Qwen 3.5 9B, Kilo Auto & LLM7 multi-provider fallback.",
   },
 ];
 
@@ -51,55 +55,158 @@ export interface FreeAiResponse {
   usedFallback: boolean;
 }
 
+interface ProviderRoute {
+  url: string;
+  model: string;
+  timeoutMs?: number;
+}
+
+const ROUTE_CHAINS: Record<FreeAiModelId, ProviderRoute[]> = {
+  "deepseek-reasoning": [
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.5-397B-A17B",
+      timeoutMs: 35000,
+    },
+    {
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      timeoutMs: 30000,
+    },
+    {
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "kilo-auto/free",
+      timeoutMs: 25000,
+    },
+    {
+      url: "https://api.llm7.io/v1/chat/completions",
+      model: "gpt-oss:20b",
+      timeoutMs: 25000,
+    },
+  ],
+  deepseek: [
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.5-397B-A17B",
+      timeoutMs: 30000,
+    },
+    {
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "kilo-auto/free",
+      timeoutMs: 25000,
+    },
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.8-27B",
+      timeoutMs: 25000,
+    },
+    {
+      url: "https://api.llm7.io/v1/chat/completions",
+      model: "gpt-oss:20b",
+      timeoutMs: 25000,
+    },
+  ],
+  "qwen-coder": [
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.8-27B",
+      timeoutMs: 30000,
+    },
+    {
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "stealth/glyph-cluster",
+      timeoutMs: 25000,
+    },
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.6-27B",
+      timeoutMs: 25000,
+    },
+    {
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "kilo-auto/free",
+      timeoutMs: 25000,
+    },
+  ],
+  "openai-fast": [
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.5-9B",
+      timeoutMs: 20000,
+    },
+    {
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "kilo-auto/free",
+      timeoutMs: 25000,
+    },
+    {
+      url: "https://api.llm7.io/v1/chat/completions",
+      model: "gpt-oss:20b",
+      timeoutMs: 25000,
+    },
+  ],
+};
+
 export function splitDeepSeekThinking(raw: string): {
   thinking: string;
   answer: string;
 } {
-  const match = raw.match(/<think>([\s\S]*?)<\/think>/i);
-  if (!match) {
-    return { thinking: "", answer: raw.trim() };
+  const thinkMatch = raw.match(/<think>([\s\S]*?)<\/think>/i);
+  if (thinkMatch) {
+    const thinking = thinkMatch[1].trim();
+    const answer = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+    return { thinking, answer: answer || raw.trim() };
   }
-  const thinking = match[1].trim();
-  const answer = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-  return {
-    thinking,
-    answer: answer || thinking,
-  };
+  return { thinking: "", answer: raw.trim() };
 }
 
-async function callPollinationsEndpoint(params: {
-  model: FreeAiModelId;
+async function callOpenAiCompatibleRoute(params: {
+  route: ProviderRoute;
   messages: ChatTurn[];
   temperature: number;
   timeoutMs: number;
-}): Promise<string> {
+}): Promise<{ content: string; reasoning: string }> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs);
+  const limit = Math.min(params.timeoutMs, params.route.timeoutMs || 30000);
+  const timer = setTimeout(() => controller.abort(), limit);
 
   try {
-    const response = await fetch("https://text.pollinations.ai/openai", {
+    const res = await fetch(params.route.url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        model: params.model,
+        model: params.route.model,
         messages: params.messages,
         temperature: params.temperature,
       }),
     });
 
-    if (!response.ok) {
-      throw new Error(`Model ${params.model} returned HTTP ${response.status}`);
+    if (!res.ok) {
+      throw new Error(`Provider (${params.route.model}) returned HTTP ${res.status}`);
     }
 
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) {
-      throw new Error("Empty AI response received.");
+    const data = await res.json();
+    const msg = data?.choices?.[0]?.message;
+    const rawContent =
+      (typeof msg?.content === "string" ? msg.content : "") ||
+      (typeof data?.content === "string" ? data.content : "") ||
+      "";
+    const rawReasoning =
+      (typeof msg?.reasoning_content === "string" ? msg.reasoning_content : "") ||
+      (typeof msg?.reasoning === "string" ? msg.reasoning : "") ||
+      "";
+
+    if (!rawContent.trim() && !rawReasoning.trim()) {
+      throw new Error(`Empty response from ${params.route.model}`);
     }
-    return content.trim();
+
+    return {
+      content: rawContent.trim(),
+      reasoning: rawReasoning.trim(),
+    };
   } finally {
-    window.clearTimeout(timer);
+    clearTimeout(timer);
   }
 }
 
@@ -110,40 +217,39 @@ export async function askFreeChineseAi(params: {
   timeoutMs?: number;
 }): Promise<FreeAiResponse> {
   const temperature = params.temperature ?? 0.6;
-  const timeoutMs = params.timeoutMs ?? 26000;
+  const timeoutMs = params.timeoutMs ?? 55000;
+  const routes = ROUTE_CHAINS[params.model] || ROUTE_CHAINS["openai-fast"];
 
-  try {
-    const raw = await callPollinationsEndpoint({
-      model: params.model,
-      messages: params.messages,
-      temperature,
-      timeoutMs,
-    });
-    const parsed = splitDeepSeekThinking(raw);
-    return {
-      text: parsed.answer,
-      thinking: parsed.thinking,
-      answer: parsed.answer,
-      modelUsed: params.model,
-      usedFallback: false,
-    };
-  } catch (primaryErr) {
-    if (params.model === "openai-fast") {
-      throw primaryErr;
+  let lastError: Error = new Error("All free AI routes are temporarily busy.");
+
+  for (let i = 0; i < routes.length; i++) {
+    const route = routes[i];
+    try {
+      const result = await callOpenAiCompatibleRoute({
+        route,
+        messages: params.messages,
+        temperature,
+        timeoutMs,
+      });
+
+      const parsed = splitDeepSeekThinking(result.content);
+      const combinedThinking = [result.reasoning, parsed.thinking]
+        .filter(Boolean)
+        .join("\n\n")
+        .trim();
+      const finalAnswer = parsed.answer || result.reasoning;
+
+      return {
+        text: finalAnswer,
+        thinking: combinedThinking,
+        answer: finalAnswer,
+        modelUsed: params.model,
+        usedFallback: i > 0,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
     }
-    const fallbackRaw = await callPollinationsEndpoint({
-      model: "openai-fast",
-      messages: params.messages,
-      temperature,
-      timeoutMs,
-    });
-    const parsed = splitDeepSeekThinking(fallbackRaw);
-    return {
-      text: parsed.answer,
-      thinking: parsed.thinking,
-      answer: parsed.answer,
-      modelUsed: "openai-fast",
-      usedFallback: true,
-    };
   }
+
+  throw lastError;
 }
