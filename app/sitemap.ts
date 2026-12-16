@@ -15,6 +15,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 1.0,
   };
 
+  const staticPages: MetadataRoute.Sitemap = [
+    "/about/",
+    "/privacy-policy/",
+    "/terms/",
+    "/contact/",
+  ].map((path) => ({
+    url: `${SITE_URL}${path}`,
+    lastModified: now,
+    changeFrequency: "monthly",
+    priority: 0.6,
+  }));
+
   const categoryEntries: MetadataRoute.Sitemap = categories.map((cat) => ({
     url: `${SITE_URL}/tools/${cat}/`,
     lastModified: now,
@@ -29,5 +41,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: tool.slug === "ai-video-studio" ? 0.98 : 0.85,
   }));
 
-  return [homeEntry, ...categoryEntries, ...toolEntries];
+  return [homeEntry, ...categoryEntries, ...toolEntries, ...staticPages];
 }
