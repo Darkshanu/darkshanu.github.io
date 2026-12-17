@@ -14,6 +14,8 @@ import {
   RefreshCw,
   Sparkles,
   Trash2,
+  Volume2,
+  VolumeX,
   Wand2,
 } from "lucide-react";
 import AdSlot from "@/components/AdSlot";
@@ -24,12 +26,13 @@ import {
   MoodPreset,
   VideoScene,
   enrichScenesWithRealVisuals,
+  enrichScenesWithVoiceover,
   generateFreeStudioImageBlob,
   generateSrtSubtitles,
   generateStoryboardAuto,
 } from "@/lib/videoAgentEngine";
 import { ASPECT_MAP, drawSceneFrame } from "@/lib/videoCanvasRenderer";
-import { startSynthSoundtrack } from "@/lib/videoAudioSynth";
+import { startAudioMixPlayback, type SynthController } from "@/lib/videoAudioSynth";
 
 type StudioMode = "auto" | "chat" | "code" | "image" | "video";
 
@@ -49,6 +52,7 @@ interface ChatMessage {
   imagePrompt?: string;
   scenes?: VideoScene[];
   aspect?: AspectKey;
+  mood?: MoodPreset;
   error?: boolean;
   createdAt: number;
 }
@@ -94,8 +98,8 @@ const STARTER_ACTIONS: Array<{
   },
   {
     title: "Generate 1-Prompt Video",
-    subtitle: "Animated Reels/Shorts + .WebM & .SRT export",
-    prompt: "Make a 30s motivational cyberpunk samurai video with neon rain",
+    subtitle: "Ultra-real AI scenes + voiceover + .WebM export",
+    prompt: "Make a 15s ultra real cyberpunk samurai video with neon rain",
     mode: "video",
   },
 ];
@@ -105,7 +109,8 @@ function sanitizeEngineError(raw: unknown): string {
   if (!msg.trim()) {
     return "Workspace is busy right now. Please try again in a moment.";
   }
-  const blocked = /(ovh|qwen|deepseek|kilo|llm7|pollinations|seedance|gpt-oss|nemotron|aihorde|wikimedia|wikipedia|http|endpoints\.kepler)/i;
+  const blocked =
+    /(ovh|qwen|deepseek|kilo|llm7|pollinations|seedance|gpt-oss|nemotron|aihorde|wikimedia|wikipedia|flux|huggingface|hf\.space|edge-tts|kokoro|http|endpoints\.kepler)/i;
   if (blocked.test(msg)) {
     return "Neural engine is temporarily busy. Please tap Retry or send again.";
   }
@@ -117,7 +122,9 @@ function detectIntent(prompt: string, selectedMode: StudioMode): Exclude<StudioM
   const p = prompt.toLowerCase();
 
   if (
-    /\b(video|reel|reels|youtube\s+shorts?|shorts\s+video|trailer|animation\s+video|story\s+video|status\s+video)\b/.test(p) ||
+    /\b(video|reel|reels|youtube\s+shorts?|shorts\s+video|trailer|animation\s+video|story\s+video|status\s+video)\b/.test(
+      p
+    ) ||
     /\b(make|create|generate|banao|bana)\b.*\b(short|shorts|video|reel|clip)\b/i.test(p) ||
     /(video\s*banao|reel\s*banao|short\s*banao|video\s*bana\s*do)/i.test(p)
   ) {
@@ -147,7 +154,11 @@ function detectIntent(prompt: string, selectedMode: StudioMode): Exclude<StudioM
 function chooseTextEngine(prompt: string, intent: "chat" | "code"): FreeAiModelId {
   if (intent === "code") return "qwen-coder";
   const p = prompt.toLowerCase();
-  if (/\b(solve|math|proof|calculate|equation|why|compare|strategy|plan|reason|step by step|analyze)\b/.test(p)) {
+  if (
+    /\b(solve|math|proof|calculate|equation|why|compare|strategy|plan|reason|step by step|analyze)\b/.test(
+      p
+    )
+  ) {
     return "deepseek-reasoning";
   }
   return "deepseek";
@@ -226,7 +237,10 @@ function createCompatibleRecorder(stream: MediaStream): {
   ];
 
   for (const cand of candidates) {
-    if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(cand.mime)) {
+    if (
+      typeof MediaRecorder.isTypeSupported === "function" &&
+      MediaRecorder.isTypeSupported(cand.mime)
+    ) {
       try {
         const rec = new MediaRecorder(stream, { mimeType: cand.mime });
         return { recorder: rec, ext: cand.ext, mimeType: cand.mime };
@@ -247,21 +261,27 @@ function createCompatibleRecorder(stream: MediaStream): {
 function InlineVideoCard({
   scenes,
   aspect,
+  mood,
 }: {
   scenes: VideoScene[];
   aspect: AspectKey;
+  mood: MoodPreset;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const cursorRef = useRef<number>(0);
+  const liveAudioRef = useRef<SynthController | null>(null);
+  const lastSpokenFallbackIdRef = useRef<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(true);
+  const [soundOn, setSoundOn] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const dims = ASPECT_MAP[aspect];
   const totalDuration = scenes.reduce((acc, s) => acc + Math.max(1, s.durationSec), 0);
+  const voicedCount = scenes.filter((s) => Boolean(s.voiceUrl)).length;
 
   useEffect(() => {
     for (const s of scenes) {
@@ -287,6 +307,55 @@ function InlineVideoCard({
     },
     [scenes]
   );
+
+  // Live synced voiceover + ducked soundtrack preview
+  useEffect(() => {
+    let cancelled = false;
+
+    const stopLiveAudio = async () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      lastSpokenFallbackIdRef.current = null;
+      if (liveAudioRef.current) {
+        const prev = liveAudioRef.current;
+        liveAudioRef.current = null;
+        await prev.stop();
+      }
+    };
+
+    if (!isPlaying || !soundOn || exporting) {
+      void stopLiveAudio();
+      return;
+    }
+
+    const startAudio = async () => {
+      await stopLiveAudio();
+      const ctrl = await startAudioMixPlayback({
+        bpm: 124,
+        mood,
+        scenes,
+        enableMusic: true,
+        enableVoiceover: true,
+        routeToSpeakers: true,
+        routeToStream: false,
+        loop: true,
+        startOffsetSec: cursorRef.current,
+      });
+      if (cancelled) {
+        if (ctrl) await ctrl.stop();
+        return;
+      }
+      liveAudioRef.current = ctrl;
+    };
+
+    void startAudio();
+
+    return () => {
+      cancelled = true;
+      void stopLiveAudio();
+    };
+  }, [exporting, isPlaying, mood, scenes, soundOn]);
 
   useEffect(() => {
     let raf = 0;
@@ -318,6 +387,23 @@ function InlineVideoCard({
             bpm: 124,
             imgCache: imgCacheRef.current,
           });
+
+          // Browser SpeechSynthesis fallback only if this scene has no pre-generated voiceUrl
+          if (
+            isPlaying &&
+            soundOn &&
+            !exporting &&
+            !r.scene.voiceUrl &&
+            lastSpokenFallbackIdRef.current !== r.scene.id &&
+            typeof window !== "undefined" &&
+            "speechSynthesis" in window
+          ) {
+            lastSpokenFallbackIdRef.current = r.scene.id;
+            window.speechSynthesis.cancel();
+            const utt = new SpeechSynthesisUtterance(r.scene.narration || r.scene.headline);
+            utt.rate = 1.05;
+            window.speechSynthesis.speak(utt);
+          }
         }
       }
       raf = requestAnimationFrame(tick);
@@ -325,7 +411,7 @@ function InlineVideoCard({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [dims.h, dims.w, exporting, isPlaying, resolveAt, scenes, totalDuration]);
+  }, [dims.h, dims.w, exporting, isPlaying, resolveAt, scenes, soundOn, totalDuration]);
 
   const handleDownloadWebm = async () => {
     const canvas = canvasRef.current;
@@ -335,16 +421,34 @@ function InlineVideoCard({
       return;
     }
 
-    setExporting(true);
-    setStatusMsg("Rendering video frames...");
+    if (liveAudioRef.current) {
+      await liveAudioRef.current.stop();
+      liveAudioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
 
-    let synth: ReturnType<typeof startSynthSoundtrack> = null;
+    setExporting(true);
+    setStatusMsg("Rendering video + AI voiceover...");
+
+    let synth: SynthController | null = null;
     try {
       const stream = canvas.captureStream(24);
       let activeSetup: { recorder: MediaRecorder; ext: string; mimeType: string };
 
       try {
-        synth = startSynthSoundtrack(124, "cyber-neon");
+        synth = await startAudioMixPlayback({
+          bpm: 124,
+          mood,
+          scenes,
+          enableMusic: true,
+          enableVoiceover: true,
+          routeToSpeakers: false,
+          routeToStream: true,
+          loop: false,
+          startOffsetSec: 0,
+        });
         if (synth) {
           synth.tracks.forEach((tr) => stream.addTrack(tr));
         }
@@ -405,7 +509,9 @@ function InlineVideoCard({
 
       const blob = new Blob(chunks, { type: mimeType || "video/webm" });
       await triggerBlobDownload(blob, `darkshanu-ai-video-${Date.now()}.${ext}`);
-      setStatusMsg("Video saved to Downloads!");
+      setStatusMsg(
+        voicedCount > 0 ? "Video + voiceover saved to Downloads!" : "Video saved to Downloads!"
+      );
     } catch {
       setStatusMsg("Could not finalize export. Try .SRT or tap Download Video again.");
     } finally {
@@ -443,6 +549,7 @@ function InlineVideoCard({
       <div className="flex items-center justify-between text-[11px] text-slate-400">
         <span>
           {scenes.length} Scenes · {Math.round(currentTime)}s / {Math.round(totalDuration)}s
+          {voicedCount > 0 ? ` · AI Voice (${voicedCount}/${scenes.length})` : ""}
         </span>
         {statusMsg && <span className="text-cyan-300 font-medium">{statusMsg}</span>}
       </div>
@@ -455,6 +562,19 @@ function InlineVideoCard({
         >
           {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           <span>{isPlaying ? "Pause" : "Play"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSoundOn((v) => !v)}
+          className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
+            soundOn
+              ? "bg-emerald-500/20 border border-emerald-400/50 text-emerald-200"
+              : "bg-white/10 hover:bg-white/15 text-slate-300"
+          }`}
+        >
+          {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          <span>{soundOn ? "Voice On" : "Muted"}</span>
         </button>
 
         <button
@@ -544,10 +664,10 @@ export default function UnifiedAppStudio() {
 
     try {
       if (intent === "image") {
-        setBusyLabel("Creating studio artwork...");
+        setBusyLabel("Creating ultra-detailed studio artwork...");
         const isVertical = /\b(reel|short|wallpaper|story|portrait|9:16)\b/i.test(promptText);
-        const w = isVertical ? 720 : 1024;
-        const h = isVertical ? 1280 : 1024;
+        const w = isVertical ? 576 : 1024;
+        const h = isVertical ? 1024 : 1024;
         const seed = Math.floor(100000 + Math.random() * 899999);
 
         const blob = await generateFreeStudioImageBlob({
@@ -571,8 +691,10 @@ export default function UnifiedAppStudio() {
           },
         ]);
       } else if (intent === "video") {
-        setBusyLabel("Directing scenes...");
-        const aspect: AspectKey = /\b(16:9|youtube|landscape|wide)\b/i.test(promptText) ? "16:9" : "9:16";
+        setBusyLabel("Directing cinema storyboard...");
+        const aspect: AspectKey = /\b(16:9|youtube|landscape|wide)\b/i.test(promptText)
+          ? "16:9"
+          : "9:16";
         const mood: MoodPreset = /\b(warm|gold|sunset|motivational)\b/i.test(promptText)
           ? "creator-warm"
           : "cyber-neon";
@@ -588,15 +710,23 @@ export default function UnifiedAppStudio() {
           cinemaStyle,
         });
 
-        setBusyLabel("Loading real visual scenes...");
+        setBusyLabel("Rendering ultra-real scenes & AI voiceover...");
         const dims = ASPECT_MAP[aspect];
-        const enriched = await enrichScenesWithRealVisuals({
-          scenes: storyboard.scenes,
-          topicPrompt: promptText,
-          cinemaStyle,
-          width: dims.w,
-          height: dims.h,
-        });
+        const [visualScenes, voicedScenes] = await Promise.all([
+          enrichScenesWithRealVisuals({
+            scenes: storyboard.scenes,
+            topicPrompt: promptText,
+            cinemaStyle,
+            width: dims.w,
+            height: dims.h,
+          }),
+          enrichScenesWithVoiceover(storyboard.scenes, promptText),
+        ]);
+
+        const finalScenes: VideoScene[] = visualScenes.map((sc, i) => ({
+          ...sc,
+          voiceUrl: voicedScenes[i]?.voiceUrl ?? null,
+        }));
 
         setMessages((prev) => [
           ...prev,
@@ -604,9 +734,10 @@ export default function UnifiedAppStudio() {
             id: `a-${Date.now()}`,
             role: "assistant",
             kind: "video",
-            content: `Your ${aspect} multi-scene video is ready to preview & export:`,
-            scenes: enriched,
+            content: `Your ${aspect} ultra-real video with AI voiceover is ready:`,
+            scenes: finalScenes,
             aspect,
+            mood,
             createdAt: Date.now(),
           },
         ]);
@@ -666,7 +797,6 @@ export default function UnifiedAppStudio() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#030712] text-slate-100 overflow-hidden">
-      {/* Minimal Native App Header */}
       <header className="shrink-0 h-14 px-4 border-b border-white/10 bg-[#070b18]/90 backdrop-blur flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center shadow-md shadow-cyan-500/20">
@@ -694,7 +824,6 @@ export default function UnifiedAppStudio() {
         </button>
       </header>
 
-      {/* Main Scrollable Thread */}
       <main className="flex-1 overflow-y-auto px-3 sm:px-6 py-4">
         <div className="max-w-2xl mx-auto space-y-4">
           {messages.length === 0 ? (
@@ -708,7 +837,7 @@ export default function UnifiedAppStudio() {
                   One free AI for everything.
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-                  Chat, code, design artwork, or generate full videos from one place — automatically handled behind the scenes.
+                  Chat, code, design artwork, or generate ultra-real videos with voiceover — automatically handled behind the scenes.
                 </p>
               </div>
 
@@ -839,7 +968,11 @@ export default function UnifiedAppStudio() {
                   {m.kind === "video" && m.scenes && (
                     <div>
                       <p className="text-xs text-slate-300">{m.content}</p>
-                      <InlineVideoCard scenes={m.scenes} aspect={m.aspect || "9:16"} />
+                      <InlineVideoCard
+                        scenes={m.scenes}
+                        aspect={m.aspect || "9:16"}
+                        mood={m.mood || "cyber-neon"}
+                      />
                     </div>
                   )}
                 </div>
@@ -860,7 +993,6 @@ export default function UnifiedAppStudio() {
         </div>
       </main>
 
-      {/* Bottom Sticky Composer + Optional Non-Intrusive Ad Banner */}
       <footer className="shrink-0 border-t border-white/10 bg-[#070b18]/95 backdrop-blur px-3 sm:px-6 pt-2 pb-3">
         <div className="max-w-2xl mx-auto space-y-2">
           <AdSlot className="my-0.5" />
