@@ -134,7 +134,7 @@ const FLUX_SPACES = [
 const EDGE_TTS_SPACE = "https://innoai-edge-tts-text-to-speech.hf.space";
 
 const REJECT_IMAGE_REGEX =
-  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d|agostini|corey_from)/i;
+  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d|agostini|corey_from|bicycle_race|escort|police)/i;
 
 export const QUICK_AGENT_PROMPTS: Array<{
   label: string;
@@ -490,6 +490,21 @@ function parseGradioCompletePayload(sseText: string): unknown[] | null {
   return null;
 }
 
+async function fetchBlobWithFreshTimeout(url: string, timeoutMs = 12000): Promise<Blob | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return blob;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function callSingleFluxSpace(params: {
   base: string;
   prompt: string;
@@ -501,6 +516,7 @@ async function callSingleFluxSpace(params: {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), params.timeoutMs);
 
+  let rawUrl = "";
   try {
     const submitRes = await fetch(`${params.base}/gradio_api/call/infer`, {
       method: "POST",
@@ -521,19 +537,17 @@ async function callSingleFluxSpace(params: {
     const sseText = await sseRes.text();
     const payload = parseGradioCompletePayload(sseText);
     const first = payload?.[0] as { url?: string; path?: string } | undefined;
-    const rawUrl = first?.url || (first?.path ? `${params.base}/gradio_api/file=${first.path}` : "");
-    if (!rawUrl) return null;
-
-    const fileRes = await fetch(rawUrl, { signal: controller.signal });
-    if (!fileRes.ok) return null;
-    const blob = await fileRes.blob();
-    if (!blob.type.startsWith("image/") || blob.size < 4096) return null;
-    return blob;
+    rawUrl = first?.url || (first?.path ? `${params.base}/gradio_api/file=${first.path}` : "");
   } catch {
     return null;
   } finally {
     window.clearTimeout(timer);
   }
+
+  if (!rawUrl) return null;
+  const blob = await fetchBlobWithFreshTimeout(rawUrl, 12000);
+  if (!blob || !blob.type.startsWith("image/") || blob.size < 4096) return null;
+  return blob;
 }
 
 async function generateFluxImageBlob(params: {
@@ -547,25 +561,13 @@ async function generateFluxImageBlob(params: {
   const w = align64(params.width);
   const h = align64(params.height);
   const primary = FLUX_SPACES[Math.abs(params.mirrorIndex) % FLUX_SPACES.length];
-  const secondary = FLUX_SPACES[(Math.abs(params.mirrorIndex) + 1) % FLUX_SPACES.length];
-
-  const first = await callSingleFluxSpace({
+  return callSingleFluxSpace({
     base: primary,
     prompt: params.prompt,
     w,
     h,
     seed: params.seed,
     timeoutMs: params.timeoutMs,
-  });
-  if (first) return first;
-
-  return callSingleFluxSpace({
-    base: secondary,
-    prompt: params.prompt,
-    w,
-    h,
-    seed: params.seed + 11,
-    timeoutMs: Math.min(18000, params.timeoutMs),
   });
 }
 
@@ -579,8 +581,9 @@ async function generateEdgeTtsAudioBlob(params: {
   if (!cleanText) return null;
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs ?? 22000);
+  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs ?? 24000);
 
+  let audioUrl = "";
   try {
     const submitRes = await fetch(`${EDGE_TTS_SPACE}/gradio_api/call/tts_interface`, {
       method: "POST",
@@ -602,20 +605,17 @@ async function generateEdgeTtsAudioBlob(params: {
     const sseText = await sseRes.text();
     const payload = parseGradioCompletePayload(sseText);
     const first = payload?.[0] as { url?: string; path?: string } | undefined;
-    const audioUrl =
-      first?.url || (first?.path ? `${EDGE_TTS_SPACE}/gradio_api/file=${first.path}` : "");
-    if (!audioUrl) return null;
-
-    const audioRes = await fetch(audioUrl, { signal: controller.signal });
-    if (!audioRes.ok) return null;
-    const blob = await audioRes.blob();
-    if (blob.size < 512) return null;
-    return blob;
+    audioUrl = first?.url || (first?.path ? `${EDGE_TTS_SPACE}/gradio_api/file=${first.path}` : "");
   } catch {
     return null;
   } finally {
     window.clearTimeout(timer);
   }
+
+  if (!audioUrl) return null;
+  const blob = await fetchBlobWithFreshTimeout(audioUrl, 12000);
+  if (!blob || blob.size < 512) return null;
+  return blob;
 }
 
 /**
@@ -638,7 +638,7 @@ export async function enrichScenesWithVoiceover(
         text: spokenLine,
         voice,
         rate: isHindiHinglish ? 6 : 8,
-        timeoutMs: 22000,
+        timeoutMs: 24000,
       });
       if (blob) {
         return { ...scene, voiceUrl: URL.createObjectURL(blob) };
@@ -788,19 +788,9 @@ async function queryWikipediaCleanPhotoUrls(query: string): Promise<string[]> {
 }
 
 async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 7000);
-  try {
-    const res = await fetch(imgUrl, { signal: controller.signal });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (!blob.type.startsWith("image/") || blob.size < 2048) return null;
-    return URL.createObjectURL(blob);
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
+  const blob = await fetchBlobWithFreshTimeout(imgUrl, 7500);
+  if (!blob || !blob.type.startsWith("image/") || blob.size < 2048) return null;
+  return URL.createObjectURL(blob);
 }
 
 /**
@@ -821,8 +811,8 @@ export async function enrichScenesWithRealVisuals(params: {
     new Set(
       [
         keywords.slice(-2).join(" "),
-        keywords.join(" "),
-        keywords[0] || "neon city",
+        keywords.slice(0, 2).join(" "),
+        "neon night city street",
       ].filter(Boolean)
     )
   ).slice(0, 3);
@@ -835,9 +825,10 @@ export async function enrichScenesWithRealVisuals(params: {
     ...queries.slice(0, 2).map((q) => queryWikipediaCleanPhotoUrls(q)),
   ]).then((lists) => {
     const merged: string[] = [];
-    for (const list of lists) {
-      for (const u of list) {
-        if (!merged.includes(u)) merged.push(u);
+    const maxLen = lists.reduce((mx, cur) => Math.max(mx, cur.length), 0);
+    for (let j = 0; j < maxLen; j++) {
+      for (const list of lists) {
+        if (list[j] && !merged.includes(list[j])) merged.push(list[j]);
       }
     }
     return merged;
@@ -869,7 +860,7 @@ export async function enrichScenesWithRealVisuals(params: {
       }
 
       if (pool.length > 0) {
-        for (let attempt = 0; attempt < Math.min(3, pool.length); attempt++) {
+        for (let attempt = 0; attempt < Math.min(4, pool.length); attempt++) {
           const candidate = pool[(idx + attempt * scenes.length) % pool.length];
           const blobUrl = await downloadCorsImageBlobUrl(candidate);
           if (blobUrl) {
@@ -950,15 +941,17 @@ export async function generateFreeStudioImageBlob(params: {
   const translatedPrompt = translateTopicWords(cleanTopicLabel(params.prompt)) || params.prompt;
   const fullPrompt = `${translatedPrompt}, ultra realistic 8k detailed artwork, dramatic lighting, razor sharp, zero text`;
 
-  const fluxBlob = await generateFluxImageBlob({
-    prompt: fullPrompt,
-    width: params.width >= params.height ? (params.width === params.height ? 768 : 896) : 512,
-    height: params.height > params.width ? 896 : params.height === params.width ? 768 : 512,
-    seed: params.seed ?? Math.floor(Math.random() * 999999),
-    mirrorIndex: params.seed ?? 0,
-    timeoutMs: 22000,
-  });
-  if (fluxBlob) return fluxBlob;
+  for (let m = 0; m < FLUX_SPACES.length; m++) {
+    const fluxBlob = await generateFluxImageBlob({
+      prompt: fullPrompt,
+      width: params.width >= params.height ? (params.width === params.height ? 768 : 896) : 512,
+      height: params.height > params.width ? 896 : params.height === params.width ? 768 : 512,
+      seed: params.seed ?? Math.floor(Math.random() * 999999),
+      mirrorIndex: m,
+      timeoutMs: 22000,
+    });
+    if (fluxBlob) return fluxBlob;
+  }
 
   const w = align64(params.width >= params.height ? 512 : 512);
   const h = align64(params.height > params.width ? 768 : 512);
