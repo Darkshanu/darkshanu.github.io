@@ -127,14 +127,14 @@ const HINGLISH_TOPIC_MAP: Record<string, string> = {
 };
 
 const FLUX_SPACES = [
-  "https://black-forest-labs-flux-1-schnell.hf.space",
   "https://evalstate-flux1-schnell.hf.space",
+  "https://black-forest-labs-flux-1-schnell.hf.space",
 ];
 
 const EDGE_TTS_SPACE = "https://innoai-edge-tts-text-to-speech.hf.space";
 
 const REJECT_IMAGE_REGEX =
-  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d)/i;
+  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d|agostini|corey_from)/i;
 
 export const QUICK_AGENT_PROMPTS: Array<{
   label: string;
@@ -458,7 +458,7 @@ export async function generateStoryboardAuto(
 }
 
 function align64(n: number): number {
-  return Math.max(256, Math.min(1280, Math.round(n / 64) * 64));
+  return Math.max(256, Math.min(1024, Math.round(n / 64) * 64));
 }
 
 function buildStyleSuffix(cinemaStyle: CinemaStyle): string {
@@ -490,42 +490,38 @@ function parseGradioCompletePayload(sseText: string): unknown[] | null {
   return null;
 }
 
-async function generateFluxImageBlob(params: {
+async function callSingleFluxSpace(params: {
+  base: string;
   prompt: string;
-  width: number;
-  height: number;
+  w: number;
+  h: number;
   seed: number;
-  mirrorIndex: number;
   timeoutMs: number;
 }): Promise<Blob | null> {
-  const base = FLUX_SPACES[Math.abs(params.mirrorIndex) % FLUX_SPACES.length];
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), params.timeoutMs);
 
-  const w = align64(params.width);
-  const h = align64(params.height);
-
   try {
-    const submitRes = await fetch(`${base}/gradio_api/call/infer`, {
+    const submitRes = await fetch(`${params.base}/gradio_api/call/infer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        data: [params.prompt, params.seed, false, w, h, 4],
+        data: [params.prompt, params.seed, false, params.w, params.h, 4],
       }),
     });
     if (!submitRes.ok) return null;
     const submitted = (await submitRes.json()) as { event_id?: string };
     if (!submitted.event_id) return null;
 
-    const sseRes = await fetch(`${base}/gradio_api/call/infer/${submitted.event_id}`, {
+    const sseRes = await fetch(`${params.base}/gradio_api/call/infer/${submitted.event_id}`, {
       signal: controller.signal,
     });
     if (!sseRes.ok) return null;
     const sseText = await sseRes.text();
     const payload = parseGradioCompletePayload(sseText);
     const first = payload?.[0] as { url?: string; path?: string } | undefined;
-    const rawUrl = first?.url || (first?.path ? `${base}/gradio_api/file=${first.path}` : "");
+    const rawUrl = first?.url || (first?.path ? `${params.base}/gradio_api/file=${first.path}` : "");
     if (!rawUrl) return null;
 
     const fileRes = await fetch(rawUrl, { signal: controller.signal });
@@ -540,6 +536,39 @@ async function generateFluxImageBlob(params: {
   }
 }
 
+async function generateFluxImageBlob(params: {
+  prompt: string;
+  width: number;
+  height: number;
+  seed: number;
+  mirrorIndex: number;
+  timeoutMs: number;
+}): Promise<Blob | null> {
+  const w = align64(params.width);
+  const h = align64(params.height);
+  const primary = FLUX_SPACES[Math.abs(params.mirrorIndex) % FLUX_SPACES.length];
+  const secondary = FLUX_SPACES[(Math.abs(params.mirrorIndex) + 1) % FLUX_SPACES.length];
+
+  const first = await callSingleFluxSpace({
+    base: primary,
+    prompt: params.prompt,
+    w,
+    h,
+    seed: params.seed,
+    timeoutMs: params.timeoutMs,
+  });
+  if (first) return first;
+
+  return callSingleFluxSpace({
+    base: secondary,
+    prompt: params.prompt,
+    w,
+    h,
+    seed: params.seed + 11,
+    timeoutMs: Math.min(18000, params.timeoutMs),
+  });
+}
+
 async function generateEdgeTtsAudioBlob(params: {
   text: string;
   voice: string;
@@ -550,7 +579,7 @@ async function generateEdgeTtsAudioBlob(params: {
   if (!cleanText) return null;
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs ?? 9500);
+  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs ?? 22000);
 
   try {
     const submitRes = await fetch(`${EDGE_TTS_SPACE}/gradio_api/call/tts_interface`, {
@@ -609,7 +638,7 @@ export async function enrichScenesWithVoiceover(
         text: spokenLine,
         voice,
         rate: isHindiHinglish ? 6 : 8,
-        timeoutMs: 9500,
+        timeoutMs: 22000,
       });
       if (blob) {
         return { ...scene, voiceUrl: URL.createObjectURL(blob) };
@@ -688,10 +717,10 @@ async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
   const apiUrl =
     `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
       `filetype:bitmap ${query}`
-    )}&gsrlimit=15&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=1080&format=json&origin=*`;
+    )}&gsrlimit=15&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 3500);
+  const timer = window.setTimeout(() => controller.abort(), 6000);
   try {
     const res = await fetch(apiUrl, { signal: controller.signal });
     if (!res.ok) return [];
@@ -717,7 +746,7 @@ async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
         const w = info?.width ?? 0;
         const h = info?.height ?? 0;
         const validMime = mime === "image/jpeg" || mime === "image/webp" || mime === "image/png";
-        if (!src || !validMime || w < 700 || h < 420) return "";
+        if (!src || !validMime || w < 600 || h < 360) return "";
         if (REJECT_IMAGE_REGEX.test(title) || REJECT_IMAGE_REGEX.test(src)) return "";
         return src;
       })
@@ -729,9 +758,38 @@ async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
   }
 }
 
+async function queryWikipediaCleanPhotoUrls(query: string): Promise<string[]> {
+  if (!query.trim()) return [];
+  const apiUrl =
+    `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      query
+    )}&gsrlimit=12&prop=pageimages&piprop=thumbnail&pithumbsize=640&format=json&origin=*`;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(apiUrl, { signal: controller.signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || {}) as Array<{
+      index?: number;
+      title?: string;
+      thumbnail?: { source?: string };
+    }>;
+    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+    return pages
+      .map((p) => p.thumbnail?.source || "")
+      .filter((src) => Boolean(src) && !REJECT_IMAGE_REGEX.test(src));
+  } catch {
+    return [];
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 6000);
+  const timer = window.setTimeout(() => controller.abort(), 7000);
   try {
     const res = await fetch(imgUrl, { signal: controller.signal });
     if (!res.ok) return null;
@@ -746,7 +804,7 @@ async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> 
 }
 
 /**
- * Generates ultra-realistic AI cinema frames via FLUX.1-schnell with clean Wikimedia Commons HD fallback.
+ * Generates ultra-realistic AI cinema frames via FLUX.1-schnell with clean Wikimedia/Wikipedia HD fallback.
  */
 export async function enrichScenesWithRealVisuals(params: {
   scenes: VideoScene[];
@@ -764,8 +822,7 @@ export async function enrichScenesWithRealVisuals(params: {
       [
         keywords.slice(-2).join(" "),
         keywords.join(" "),
-        `${keywords[keywords.length - 1] || "neon"} night`,
-        "cyberpunk neon city street night",
+        keywords[0] || "neon city",
       ].filter(Boolean)
     )
   ).slice(0, 3);
@@ -773,20 +830,21 @@ export async function enrichScenesWithRealVisuals(params: {
   const suffix = buildStyleSuffix(cinemaStyle);
   const translatedTopic = translateTopicWords(cleanTopicLabel(topicPrompt)) || keywords.join(" ");
 
-  const poolPromise = Promise.all(queries.map((q) => queryCommonsCleanPhotoUrls(q))).then(
-    (lists) => {
-      const merged: string[] = [];
-      for (const list of lists) {
-        for (const u of list) {
-          if (!merged.includes(u)) merged.push(u);
-        }
+  const poolPromise = Promise.all([
+    ...queries.map((q) => queryCommonsCleanPhotoUrls(q)),
+    ...queries.slice(0, 2).map((q) => queryWikipediaCleanPhotoUrls(q)),
+  ]).then((lists) => {
+    const merged: string[] = [];
+    for (const list of lists) {
+      for (const u of list) {
+        if (!merged.includes(u)) merged.push(u);
       }
-      return merged;
     }
-  );
+    return merged;
+  });
 
-  const aiWidth = width >= height ? 896 : 576;
-  const aiHeight = height > width ? 1024 : width === height ? 768 : 576;
+  const aiWidth = width >= height ? (width === height ? 640 : 768) : 512;
+  const aiHeight = height > width ? 896 : width === height ? 640 : 512;
 
   const aiBlobsPromise = Promise.all(
     scenes.map((scene, idx) =>
@@ -796,7 +854,7 @@ export async function enrichScenesWithRealVisuals(params: {
         height: aiHeight,
         seed: 4100 + idx * 137 + Math.floor(Math.random() * 500),
         mirrorIndex: idx,
-        timeoutMs: 13500,
+        timeoutMs: 22000,
       })
     )
   );
@@ -849,11 +907,11 @@ export async function fetchSceneVisualBlobUrl(params: {
 
   const aiBlob = await generateFluxImageBlob({
     prompt: `${translateTopicWords(params.visualPrompt) || params.visualPrompt}, ${buildStyleSuffix(params.cinemaStyle)}`,
-    width: params.width >= params.height ? 896 : 576,
-    height: params.height > params.width ? 1024 : 576,
+    width: params.width >= params.height ? 768 : 512,
+    height: params.height > params.width ? 896 : 512,
     seed: params.seed ?? Math.floor(Math.random() * 99999),
     mirrorIndex: params.seed ?? 0,
-    timeoutMs: 14000,
+    timeoutMs: 22000,
   });
   if (aiBlob) return URL.createObjectURL(aiBlob);
 
@@ -861,7 +919,8 @@ export async function fetchSceneVisualBlobUrl(params: {
   const queries = [keywords.slice(-2).join(" "), keywords[0] || "neon city"].filter(Boolean);
 
   for (const q of queries) {
-    const urls = await queryCommonsCleanPhotoUrls(q);
+    const commonsUrls = await queryCommonsCleanPhotoUrls(q);
+    const urls = commonsUrls.length > 0 ? commonsUrls : await queryWikipediaCleanPhotoUrls(q);
     if (urls.length > 0) {
       const pick = urls[Math.abs(params.seed ?? 0) % urls.length];
       const blobUrl = await downloadCorsImageBlobUrl(pick);
@@ -891,17 +950,15 @@ export async function generateFreeStudioImageBlob(params: {
   const translatedPrompt = translateTopicWords(cleanTopicLabel(params.prompt)) || params.prompt;
   const fullPrompt = `${translatedPrompt}, ultra realistic 8k detailed artwork, dramatic lighting, razor sharp, zero text`;
 
-  for (let m = 0; m < FLUX_SPACES.length; m++) {
-    const fluxBlob = await generateFluxImageBlob({
-      prompt: fullPrompt,
-      width: params.width >= params.height ? (params.width === params.height ? 768 : 1024) : 576,
-      height: params.height > params.width ? 1024 : params.height === params.width ? 768 : 576,
-      seed: params.seed ?? Math.floor(Math.random() * 999999),
-      mirrorIndex: m,
-      timeoutMs: 16000,
-    });
-    if (fluxBlob) return fluxBlob;
-  }
+  const fluxBlob = await generateFluxImageBlob({
+    prompt: fullPrompt,
+    width: params.width >= params.height ? (params.width === params.height ? 768 : 896) : 512,
+    height: params.height > params.width ? 896 : params.height === params.width ? 768 : 512,
+    seed: params.seed ?? Math.floor(Math.random() * 999999),
+    mirrorIndex: params.seed ?? 0,
+    timeoutMs: 22000,
+  });
+  if (fluxBlob) return fluxBlob;
 
   const w = align64(params.width >= params.height ? 512 : 512);
   const h = align64(params.height > params.width ? 768 : 512);
@@ -929,7 +986,7 @@ export async function generateFreeStudioImageBlob(params: {
     if (submitRes.ok) {
       const submitted = (await submitRes.json()) as { id?: string };
       if (submitted.id) {
-        const deadline = Date.now() + 16000;
+        const deadline = Date.now() + 18000;
         while (Date.now() < deadline) {
           await new Promise((r) => window.setTimeout(r, 2200));
           const checkRes = await fetch(`https://aihorde.net/api/v2/generate/check/${submitted.id}`);
