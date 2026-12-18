@@ -29,13 +29,15 @@ import {
   QUICK_AGENT_PROMPTS,
   VideoFormat,
   VideoScene,
+  enrichScenesWithRealVisuals,
+  enrichScenesWithVoiceover,
   fetchSceneVisualBlobUrl,
   generateSrtSubtitles,
   generateStoryboardAuto,
   generateStoryboardFromPrompt,
 } from "@/lib/videoAgentEngine";
 import { ASPECT_MAP, drawSceneFrame } from "@/lib/videoCanvasRenderer";
-import { startSynthSoundtrack } from "@/lib/videoAudioSynth";
+import { startAudioMixPlayback, type SynthController } from "@/lib/videoAudioSynth";
 
 const DEFAULT_PROMPT = "A futuristic samurai walking through neon rain in neo-Tokyo searching for lost memory";
 
@@ -51,6 +53,7 @@ export default function AiVideoStudioTool() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const lastSpokenSceneRef = useRef<string | null>(null);
+  const liveAudioRef = useRef<SynthController | null>(null);
   const timeCursorRef = useRef<number>(0);
   const bootQueryHandledRef = useRef<boolean>(false);
 
@@ -121,7 +124,53 @@ export default function AiVideoStudioTool() {
     lastSpokenSceneRef.current = null;
   }, []);
 
-  // Optional live SpeechSynthesis preview
+  // Synced neural voiceover + soundtrack live preview
+  useEffect(() => {
+    let cancelled = false;
+
+    const cleanupAudio = async () => {
+      stopSpeech();
+      if (liveAudioRef.current) {
+        const prev = liveAudioRef.current;
+        liveAudioRef.current = null;
+        await prev.stop();
+      }
+    };
+
+    if (!isPlaying || !voicePreview || isExporting) {
+      void cleanupAudio();
+      return;
+    }
+
+    const startLive = async () => {
+      await cleanupAudio();
+      const ctrl = await startAudioMixPlayback({
+        bpm,
+        mood,
+        scenes,
+        enableMusic: enableSoundtrack,
+        enableVoiceover: true,
+        routeToSpeakers: true,
+        routeToStream: false,
+        loop: true,
+        startOffsetSec: timeCursorRef.current,
+      });
+      if (cancelled) {
+        if (ctrl) await ctrl.stop();
+        return;
+      }
+      liveAudioRef.current = ctrl;
+    };
+
+    void startLive();
+
+    return () => {
+      cancelled = true;
+      void cleanupAudio();
+    };
+  }, [bpm, enableSoundtrack, isExporting, isPlaying, mood, scenes, stopSpeech, voicePreview]);
+
+  // Fallback SpeechSynthesis only for scenes without a generated voiceUrl
   useEffect(() => {
     if (!isPlaying || !voicePreview || isExporting) {
       stopSpeech();
@@ -130,7 +179,7 @@ export default function AiVideoStudioTool() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
 
     const { scene } = resolveSceneAtTime(currentTime);
-    if (scene && lastSpokenSceneRef.current !== scene.id) {
+    if (scene && !scene.voiceUrl && lastSpokenSceneRef.current !== scene.id) {
       lastSpokenSceneRef.current = scene.id;
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(scene.narration || scene.headline);
@@ -263,49 +312,33 @@ export default function AiVideoStudioTool() {
       setCurrentTime(0);
       setIsPlaying(true);
 
-      if (activeStyle === "motion-minimal") {
-        setAgentStatus(
-          `Ready! ${draftedScenes.length} motion shots (${targetDuration}s) crafted via ${engineUsed}.`
-        );
-        return;
-      }
+      setAgentStatus("Step 2/2: Rendering ultra-real scenes & neural AI voiceover...");
 
-      setAgentStatus(`Step 2/2: Rendering AI cinema visuals (0/${draftedScenes.length} scenes)...`);
-
-      // Hydrate 2 shots at a time so visuals appear smoothly without rate-limit spikes
-      let hydrated = [...draftedScenes];
-      let doneCount = 0;
-      let visualHits = 0;
-
-      for (let i = 0; i < draftedScenes.length; i += 2) {
-        const batch = draftedScenes.slice(i, i + 2);
-        const results = await Promise.all(
-          batch.map((shot) =>
-            fetchSceneVisualBlobUrl({
-              visualPrompt: shot.visualPrompt,
+      const [visualScenes, voicedScenes] = await Promise.all([
+        activeStyle === "motion-minimal"
+          ? Promise.resolve(draftedScenes)
+          : enrichScenesWithRealVisuals({
+              scenes: draftedScenes,
+              topicPrompt: activePrompt,
               cinemaStyle: activeStyle,
               width: targetDims.w,
               height: targetDims.h,
-            })
-          )
-        );
-        results.forEach((blobUrl, offset) => {
-          doneCount += 1;
-          if (blobUrl) {
-            visualHits += 1;
-            hydrated[i + offset] = { ...hydrated[i + offset], imageUrl: blobUrl };
-          }
-        });
-        setScenes([...hydrated]);
-        setAgentStatus(
-          `Step 2/2: Rendering AI cinema visuals (${doneCount}/${draftedScenes.length} scenes)...`
-        );
-      }
+            }),
+        enrichScenesWithVoiceover(draftedScenes, activePrompt),
+      ]);
 
+      const mergedScenes = visualScenes.map((sc, idx) => ({
+        ...sc,
+        voiceUrl: voicedScenes[idx]?.voiceUrl ?? null,
+      }));
+
+      setScenes(mergedScenes);
+      setVoicePreview(true);
+
+      const visualHits = mergedScenes.filter((s) => Boolean(s.imageUrl)).length;
+      const voiceHits = mergedScenes.filter((s) => Boolean(s.voiceUrl)).length;
       setAgentStatus(
-        visualHits > 0
-          ? `Ready! ${hydrated.length} shots + ${visualHits} AI visuals + karaoke captions — hit Export .WebM!`
-          : `Ready! ${hydrated.length} motion shots crafted via ${engineUsed} — hit Export .WebM!`
+        `Ready! ${mergedScenes.length} shots · ${visualHits} AI visuals · ${voiceHits} voiceover clips (${engineUsed}) — hit Export .WebM!`
       );
     } finally {
       setAgentLoading(false);
@@ -352,6 +385,7 @@ export default function AiVideoStudioTool() {
       primaryColor: "#3b82f6",
       accentColor: "#22d3ee",
       imageUrl: null,
+      voiceUrl: null,
     };
     setScenes((prev) => [...prev, newScene]);
     setSelectedId(newScene.id);
@@ -395,17 +429,30 @@ export default function AiVideoStudioTool() {
     }
 
     stopSpeech();
+    if (liveAudioRef.current) {
+      await liveAudioRef.current.stop();
+      liveAudioRef.current = null;
+    }
+
     setIsExporting(true);
     setIsPlaying(false);
-    setExportStatus("Rendering 30fps video + synth soundtrack in-browser...");
+    setExportStatus("Rendering 30fps video + AI voiceover + soundtrack...");
 
-    let synth: ReturnType<typeof startSynthSoundtrack> = null;
+    let synth: SynthController | null = null;
     try {
       const stream = canvas.captureStream(30);
-      if (enableSoundtrack) {
-        synth = startSynthSoundtrack(bpm, mood);
-        synth?.tracks.forEach((tr) => stream.addTrack(tr));
-      }
+      synth = await startAudioMixPlayback({
+        bpm,
+        mood,
+        scenes,
+        enableMusic: enableSoundtrack,
+        enableVoiceover: true,
+        routeToSpeakers: false,
+        routeToStream: true,
+        loop: false,
+        startOffsetSec: 0,
+      });
+      synth?.tracks.forEach((tr) => stream.addTrack(tr));
 
       const mimeCandidates = [
         "video/webm;codecs=vp9,opus",
@@ -456,7 +503,7 @@ export default function AiVideoStudioTool() {
       a.download = "darkshanu-cinema-video.webm";
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-      setExportStatus(`Exported ${(blob.size / 1024).toFixed(0)} KB .WebM video successfully!`);
+      setExportStatus(`Exported ${(blob.size / 1024).toFixed(0)} KB .WebM video with audio & voiceover!`);
     } catch (err) {
       setExportStatus(err instanceof Error ? err.message : "Export failed.");
     } finally {
@@ -491,7 +538,7 @@ export default function AiVideoStudioTool() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
             <Wand2 className="w-4 h-4 text-cyan-400" />
-            <span>Free AI Cinema & Reels Studio · Zero Login · Zero Watermark · Multi-Shot Export</span>
+            <span>Free AI Cinema & Reels Studio · Zero Login · Voiceover · Multi-Shot Export</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
@@ -692,7 +739,7 @@ export default function AiVideoStudioTool() {
                   </button>
                   <button
                     onClick={() => setVoicePreview((v) => !v)}
-                    title="Preview narration voice during playback"
+                    title="Preview narration voice & music during playback"
                     className={`px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
                       voicePreview ? "bg-emerald-600/80 text-white" : "glass text-white/70"
                     }`}
