@@ -17,28 +17,28 @@ export const FREE_AI_MODELS: FreeAiModelOption[] = [
     label: "DeepSeek / R1 Logic",
     badge: "Reasoning",
     description:
-      "Step-by-step chain-of-thought reasoning via Qwen 3.5 397B & Nemotron Reasoning (zero login).",
+      "Step-by-step chain-of-thought reasoning via Nemotron 3.5 & Qwen 3.5 (zero login).",
   },
   {
     id: "deepseek",
     label: "Qwen 3.5 397B Chat",
     badge: "Chinese MoE",
     description:
-      "Flagship Chinese open-weights AI for Hinglish, Hindi, scripts, analysis & smart chat.",
+      "Flagship open-weights AI for Hinglish, Hindi, scripts, analysis & smart chat.",
   },
   {
     id: "qwen-coder",
     label: "Qwen 3.8 Coder",
     badge: "Code Pro",
     description:
-      "Chinese Qwen coding powerhouse for React, Next.js, Python, DSA, SQL & bug fixes.",
+      "Coding powerhouse for React, Next.js, Python, DSA, SQL & bug fixes.",
   },
   {
     id: "openai-fast",
     label: "Lightning Free AI",
     badge: "Instant",
     description:
-      "Ultra-fast general AI via Qwen 3.5 9B, Kilo Auto & LLM7 multi-provider fallback.",
+      "Ultra-fast general AI via Solar Mini 4.5, Kilo Auto & multi-provider fallback.",
   },
 ];
 
@@ -64,19 +64,19 @@ interface ProviderRoute {
 const ROUTE_CHAINS: Record<FreeAiModelId, ProviderRoute[]> = {
   "deepseek-reasoning": [
     {
-      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-      model: "Qwen3.5-397B-A17B",
-      timeoutMs: 35000,
-    },
-    {
       url: "https://api.kilo.ai/api/gateway/chat/completions",
-      model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-      timeoutMs: 30000,
+      model: "nvidia/nemotron-3.5-super-vl:free",
+      timeoutMs: 25000,
     },
     {
       url: "https://api.kilo.ai/api/gateway/chat/completions",
       model: "kilo-auto/free",
       timeoutMs: 25000,
+    },
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.5-397B-A17B",
+      timeoutMs: 30000,
     },
     {
       url: "https://api.llm7.io/v1/chat/completions",
@@ -86,18 +86,18 @@ const ROUTE_CHAINS: Record<FreeAiModelId, ProviderRoute[]> = {
   ],
   deepseek: [
     {
-      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-      model: "Qwen3.5-397B-A17B",
-      timeoutMs: 30000,
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "kilo-auto/free",
+      timeoutMs: 22000,
     },
     {
       url: "https://api.kilo.ai/api/gateway/chat/completions",
-      model: "kilo-auto/free",
-      timeoutMs: 25000,
+      model: "upstage/solar-mini-4-5-free",
+      timeoutMs: 20000,
     },
     {
       url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-      model: "Qwen3.8-27B",
+      model: "Qwen3.5-397B-A17B",
       timeoutMs: 25000,
     },
     {
@@ -108,13 +108,18 @@ const ROUTE_CHAINS: Record<FreeAiModelId, ProviderRoute[]> = {
   ],
   "qwen-coder": [
     {
-      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-      model: "Qwen3.8-27B",
-      timeoutMs: 30000,
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "kilo-auto/free",
+      timeoutMs: 22000,
     },
     {
       url: "https://api.kilo.ai/api/gateway/chat/completions",
-      model: "stealth/glyph-cluster",
+      model: "upstage/solar-mini-4-5-free",
+      timeoutMs: 20000,
+    },
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.8-27B",
       timeoutMs: 25000,
     },
     {
@@ -122,27 +127,27 @@ const ROUTE_CHAINS: Record<FreeAiModelId, ProviderRoute[]> = {
       model: "Qwen3.6-27B",
       timeoutMs: 25000,
     },
-    {
-      url: "https://api.kilo.ai/api/gateway/chat/completions",
-      model: "kilo-auto/free",
-      timeoutMs: 25000,
-    },
   ],
   "openai-fast": [
     {
-      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-      model: "Qwen3.5-9B",
-      timeoutMs: 20000,
+      url: "https://api.kilo.ai/api/gateway/chat/completions",
+      model: "upstage/solar-mini-4-5-free",
+      timeoutMs: 14000,
     },
     {
       url: "https://api.kilo.ai/api/gateway/chat/completions",
       model: "kilo-auto/free",
-      timeoutMs: 25000,
+      timeoutMs: 15000,
+    },
+    {
+      url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+      model: "Qwen3.5-9B",
+      timeoutMs: 16000,
     },
     {
       url: "https://api.llm7.io/v1/chat/completions",
       model: "gpt-oss:20b",
-      timeoutMs: 25000,
+      timeoutMs: 16000,
     },
   ],
 };
