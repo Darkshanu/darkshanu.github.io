@@ -95,7 +95,6 @@ const CAMERAS: CameraMove[] = [
   "shake-impact",
 ];
 
-// Only strip grammatical fillers & command words; KEEP visual descriptors like "futuristic", "neon", "epic"!
 const STOP_WORDS = new Set([
   "the", "and", "for", "with", "that", "this", "from", "into", "your", "about",
   "how", "why", "what", "make", "create", "generate", "video", "reel", "reels",
@@ -104,11 +103,6 @@ const STOP_WORDS = new Set([
   "liye", "mein", "hai", "aur", "ek", "ke", "ka", "ki", "ko", "se", "wala",
   "wali", "chahiye", "dikhau", "karo", "kisi", "hum", "tum", "15s", "30s",
   "45s", "60s", "sath", "sab", "hona",
-]);
-
-const STOCK_META_STOP_WORDS = new Set([
-  "ultra", "real", "realistic", "cinema", "cinematic", "photoreal", "8k", "4k",
-  "hyper", "detailed", "hdr", "epic", "futuristic",
 ]);
 
 const HINGLISH_TOPIC_MAP: Record<string, string> = {
@@ -138,11 +132,19 @@ const HINGLISH_TOPIC_MAP: Record<string, string> = {
 const IMAGE_SPACES = [
   "https://evalstate-flux1-schnell.hf.space",
   "https://black-forest-labs-flux-1-schnell.hf.space",
-  "https://nihalgazi-flux-unlimited.hf.space",
   "https://kingnish-realtime-flux.hf.space",
   "https://multimodalart-flux-1-merged.hf.space",
   "https://damarjati-flux-1-realismlora.hf.space",
+  "https://nihalgazi-flux-unlimited.hf.space",
 ];
+
+const KNOWN_SPACE_ENDPOINTS: Record<string, string> = {
+  "https://evalstate-flux1-schnell.hf.space": "/infer",
+  "https://black-forest-labs-flux-1-schnell.hf.space": "/infer",
+  "https://kingnish-realtime-flux.hf.space": "/generate_image",
+  "https://multimodalart-flux-1-merged.hf.space": "/infer",
+  "https://damarjati-flux-1-realismlora.hf.space": "/run_lora",
+};
 
 const HORDE_PHOTOREAL_ALLOWLIST = [
   "Deliberate 3.0",
@@ -175,9 +177,6 @@ const HORDE_ANIME_ALLOWLIST = [
 ];
 
 const EDGE_TTS_SPACE = "https://innoai-edge-tts-text-to-speech.hf.space";
-
-const REJECT_IMAGE_REGEX =
-  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|diner|motel|apartments|museum|geograph|crescent_moon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d|agostini|corey_from|bicycle_race|escort|police)/i;
 
 export const QUICK_AGENT_PROMPTS: Array<{
   label: string;
@@ -700,7 +699,7 @@ async function resolveGradioEndpointSpec(base: string): Promise<{
   }
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 5000);
+  const timer = window.setTimeout(() => controller.abort(), 8500);
   try {
     const res = await fetch(`${base}/gradio_api/info`, { signal: controller.signal });
     if (!res.ok) {
@@ -712,7 +711,7 @@ async function resolveGradioEndpointSpec(base: string): Promise<{
     };
     const entries = Object.entries(info.named_endpoints || {});
     const preferred =
-      entries.find(([name]) => /^\/(infer|generate_image|generate|predict)$/i.test(name)) ||
+      entries.find(([name]) => /^\/(infer|generate_image|generate|run_lora|predict)$/i.test(name)) ||
       entries.find(([, spec]) =>
         (spec.parameters || []).some((p) => /prompt/i.test(p.parameter_name || p.label || ""))
       );
@@ -780,7 +779,7 @@ async function callSingleFluxSpace(params: {
   timeoutMs: number;
 }): Promise<Blob | null> {
   const spec = await resolveGradioEndpointSpec(params.base);
-  const endpoint = spec?.endpoint || "/infer";
+  const endpoint = spec?.endpoint || KNOWN_SPACE_ENDPOINTS[params.base] || "/infer";
   const args =
     spec && spec.parameters.length > 0
       ? buildDynamicGradioArgs(spec.parameters, params)
@@ -932,68 +931,98 @@ export async function renderProceduralArtworkBlob(params: {
   }
 
   const isWarm =
-    cinemaStyle === "donghua-anime" || /\b(sun|gold|warm|temple|sunset|fire)\b/i.test(params.prompt);
-  const topColor = isWarm ? "#1a0b2e" : "#04081a";
-  const midColor = isWarm ? "#6d1d57" : "#0e1d44";
+    cinemaStyle === "donghua-anime" || /\b(sun|gold|warm|temple|sunset|fire|dragon)\b/i.test(params.prompt);
+  const isRacing = /\b(bike|motorcycle|superbike|car|hypercar|race|racing|speed)\b/i.test(params.prompt);
+
+  const topColor = isWarm ? "#1a0826" : "#030714";
+  const midColor = isWarm ? "#5c1649" : "#0c1c45";
   const glowColor = isWarm ? "#f59e0b" : "#22d3ee";
-  const secGlow = isWarm ? "#ec4899" : "#a855f7";
+  const secGlow = isWarm ? "#ec4899" : "#d946ef";
 
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, topColor);
-  sky.addColorStop(0.55, midColor);
-  sky.addColorStop(1, "#02040a");
+  sky.addColorStop(0.56, midColor);
+  sky.addColorStop(1, "#020308");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
   const horizonY = h * 0.62;
-  const sunX = w * (0.42 + rand(1) * 0.16);
-  const sunY = horizonY - h * 0.12;
-  const orbGrad = ctx.createRadialGradient(sunX, sunY, w * 0.03, sunX, sunY, w * 0.6);
+  const sunX = w * (0.4 + rand(1) * 0.2);
+  const sunY = horizonY - h * 0.1;
+  const orbGrad = ctx.createRadialGradient(sunX, sunY, w * 0.03, sunX, sunY, w * 0.62);
   orbGrad.addColorStop(0, "#ffffff");
-  orbGrad.addColorStop(0.16, glowColor);
-  orbGrad.addColorStop(0.45, secGlow + "66");
+  orbGrad.addColorStop(0.15, glowColor);
+  orbGrad.addColorStop(0.45, secGlow + "55");
   orbGrad.addColorStop(1, "transparent");
   ctx.fillStyle = orbGrad;
   ctx.fillRect(0, 0, w, h);
 
+  // Futuristic neon city skyscrapers & glowing windows
   ctx.save();
-  let curX = -20;
-  for (let b = 0; b < 18 && curX < w + 20; b++) {
-    const bw = w * (0.06 + rand(b + 5) * 0.09);
-    const bh = h * (0.1 + rand(b + 40) * 0.28);
-    ctx.fillStyle = "#060b19";
-    ctx.fillRect(curX, horizonY - bh, bw + 2, bh + 4);
-    ctx.strokeStyle = b % 2 === 0 ? glowColor + "55" : secGlow + "55";
+  let curX = -16;
+  for (let b = 0; b < 20 && curX < w + 16; b++) {
+    const bw = w * (0.055 + rand(b + 5) * 0.085);
+    const bh = h * (0.12 + rand(b + 40) * 0.3);
+    const bx = curX;
+    const by = horizonY - bh;
+    ctx.fillStyle = "#050916";
+    ctx.fillRect(bx, by, bw + 2, bh + 4);
+    ctx.strokeStyle = b % 2 === 0 ? glowColor + "66" : secGlow + "66";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(curX, horizonY - bh, bw + 2, bh);
-    curX += bw * 0.86;
+    ctx.strokeRect(bx, by, bw + 2, bh);
+
+    // Glowing tower windows
+    ctx.fillStyle = b % 3 === 0 ? glowColor + "55" : secGlow + "44";
+    for (let wy = by + 10; wy < horizonY - 10; wy += 12) {
+      if (rand(b * 31 + wy) > 0.48) {
+        ctx.fillRect(bx + 4, wy, Math.max(3, bw - 8), 3);
+      }
+    }
+    curX += bw * 0.88;
   }
 
+  // Wet highway asphalt reflection floor
   const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-  groundGrad.addColorStop(0, "#070c1c");
-  groundGrad.addColorStop(1, "#020409");
+  groundGrad.addColorStop(0, "#090f24");
+  groundGrad.addColorStop(1, "#020308");
   ctx.fillStyle = groundGrad;
   ctx.fillRect(0, horizonY, w, h - horizonY);
 
   ctx.strokeStyle = glowColor;
-  ctx.globalAlpha = 0.25;
+  ctx.globalAlpha = 0.28;
   ctx.lineWidth = 1.5;
   for (let g = -6; g <= 6; g++) {
     ctx.beginPath();
-    ctx.moveTo(w * 0.5 + g * (w * 0.03), horizonY);
-    ctx.lineTo(w * 0.5 + g * (w * 0.24), h);
+    ctx.moveTo(w * 0.5 + g * (w * 0.025), horizonY);
+    ctx.lineTo(w * 0.5 + g * (w * 0.26), h);
     ctx.stroke();
   }
 
-  for (let t = 0; t < 12; t++) {
-    const laneOffset = (rand(t + 200) - 0.5) * w * 0.7;
+  // Dynamic headlight/taillight speed trails when racing/velocity subject detected
+  const laneCount = isRacing ? 18 : 10;
+  for (let t = 0; t < laneCount; t++) {
+    const laneOffset = (rand(t + 200) - 0.5) * w * 0.72;
     ctx.strokeStyle = t % 2 === 0 ? glowColor : secGlow;
-    ctx.globalAlpha = 0.45 + rand(t + 250) * 0.4;
-    ctx.lineWidth = 2 + rand(t + 280) * 3;
+    ctx.globalAlpha = 0.45 + rand(t + 250) * 0.45;
+    ctx.lineWidth = 2 + rand(t + 280) * 3.5;
     ctx.beginPath();
-    ctx.moveTo(w * 0.5 + laneOffset * 0.15, horizonY + 8);
-    ctx.lineTo(w * 0.5 + laneOffset * 1.4, h - 10);
+    ctx.moveTo(w * 0.5 + laneOffset * 0.12, horizonY + 6);
+    ctx.lineTo(w * 0.5 + laneOffset * 1.45, h - 8);
     ctx.stroke();
+  }
+
+  if (isRacing) {
+    // Sleek cyber-superbike dual-headlight flare & rim silhouette
+    const bikeX = w * (0.44 + rand(501) * 0.12);
+    const bikeY = h * 0.74;
+    const headGlow = ctx.createRadialGradient(bikeX, bikeY, 2, bikeX, bikeY, w * 0.22);
+    headGlow.addColorStop(0, "#ffffff");
+    headGlow.addColorStop(0.2, "#38bdf8cc");
+    headGlow.addColorStop(0.55, "#ec489944");
+    headGlow.addColorStop(1, "transparent");
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = headGlow;
+    ctx.fillRect(bikeX - w * 0.25, bikeY - w * 0.25, w * 0.5, w * 0.5);
   }
   ctx.restore();
 
@@ -1002,91 +1031,9 @@ export async function renderProceduralArtworkBlob(params: {
   });
 }
 
-async function queryOpenverseCleanPhotoUrls(queries: string[]): Promise<string[]> {
-  const collected: string[] = [];
-  for (const q of queries) {
-    if (!q.trim() || collected.length >= 6) break;
-    const apiUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(
-      q
-    )}&page_size=12&mature=false`;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch(apiUrl, { signal: controller.signal });
-      if (!res.ok) continue;
-      const data = (await res.json()) as {
-        results?: Array<{ url?: string; thumbnail?: string; width?: number; height?: number }>;
-      };
-      for (const r of data.results || []) {
-        const src = r.thumbnail || r.url || "";
-        if (!src || (r.width ?? 600) < 500 || REJECT_IMAGE_REGEX.test(src)) continue;
-        if (!collected.includes(src)) collected.push(src);
-      }
-    } catch {
-      // Try next query
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-  return collected;
-}
-
-async function queryCommonsCleanPhotoUrls(queries: string[]): Promise<string[]> {
-  const urls: string[] = [];
-  for (const query of queries) {
-    if (!query.trim() || urls.length >= 8) break;
-    const apiUrl =
-      `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-        `filetype:bitmap ${query}`
-      )}&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5000);
-    try {
-      const res = await fetch(apiUrl, { signal: controller.signal });
-      if (!res.ok) continue;
-      const data = await res.json();
-      const pages = Object.values(data?.query?.pages || {}) as Array<{
-        index?: number;
-        title?: string;
-        imageinfo?: Array<{
-          thumburl?: string;
-          url?: string;
-          mime?: string;
-          width?: number;
-          height?: number;
-        }>;
-      }>;
-      pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
-      for (const p of pages) {
-        const info = p.imageinfo?.[0];
-        const title = p.title || "";
-        const src = info?.thumburl || info?.url || "";
-        const mime = info?.mime || "";
-        const w = info?.width ?? 0;
-        const h = info?.height ?? 0;
-        const validMime = mime === "image/jpeg" || mime === "image/webp" || mime === "image/png";
-        if (!src || !validMime || w < 600 || h < 360) continue;
-        if (REJECT_IMAGE_REGEX.test(title) || REJECT_IMAGE_REGEX.test(src)) continue;
-        if (!urls.includes(src)) urls.push(src);
-      }
-    } catch {
-      // Try next query
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-  return urls;
-}
-
-async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> {
-  const blob = await fetchBlobWithFreshTimeout(imgUrl, 7500);
-  if (!blob || !blob.type.startsWith("image/") || blob.size < 2048) return null;
-  return URL.createObjectURL(blob);
-}
-
 /**
- * Generates custom prompt-matched AI cinema artwork for EVERY scene across 6 FLUX/SDXL Spaces + AI Horde + Openverse backup.
+ * Generates custom prompt-matched AI cinema artwork for EVERY scene across 6 FLUX Spaces + AI Horde,
+ * with clean mood-matched procedural synth cityscape fallback (never noisy daytime stock mismatches).
  */
 export async function enrichScenesWithRealVisuals(params: {
   scenes: VideoScene[];
@@ -1164,33 +1111,6 @@ export async function enrichScenesWithRealVisuals(params: {
     })
   );
 
-  // Action-subject-first clean photography fallback ONLY if any scene missed all AI Spaces & AI Horde
-  const hasMissing = generatedBlobs.some((b) => !b);
-  let backupPool: string[] = [];
-  if (hasMissing) {
-    const subjectTokens = extractKeywords(cleanTopicLabel(topicPrompt)).filter(
-      (k) => !STOCK_META_STOP_WORDS.has(k)
-    );
-    const tailSubject = subjectTokens.slice(-2).join(" ").trim();
-    const headSetting = subjectTokens.slice(0, 2).join(" ").trim();
-    const prioritizedQueries = Array.from(
-      new Set(
-        [
-          tailSubject ? `${tailSubject} night` : "",
-          tailSubject,
-          headSetting,
-          subjectTokens[subjectTokens.length - 1] || "",
-          "cyberpunk neon night",
-        ].filter(Boolean)
-      )
-    );
-    backupPool = await queryOpenverseCleanPhotoUrls(prioritizedQueries);
-    if (backupPool.length < scenes.length) {
-      const commonsUrls = await queryCommonsCleanPhotoUrls(prioritizedQueries);
-      backupPool = [...backupPool, ...commonsUrls];
-    }
-  }
-
   return Promise.all(
     scenes.map(async (scene, idx) => {
       const aiBlob = generatedBlobs[idx];
@@ -1198,16 +1118,8 @@ export async function enrichScenesWithRealVisuals(params: {
         return { ...scene, imageUrl: URL.createObjectURL(aiBlob) };
       }
 
-      if (backupPool.length > 0) {
-        const candidate = backupPool[idx % backupPool.length];
-        const blobUrl = await downloadCorsImageBlobUrl(candidate);
-        if (blobUrl) {
-          return { ...scene, imageUrl: blobUrl };
-        }
-      }
-
       const fallbackBlob = await renderProceduralArtworkBlob({
-        prompt: scene.visualPrompt,
+        prompt: `${topicPrompt} ${scene.visualPrompt}`,
         cinemaStyle,
         width,
         height,
