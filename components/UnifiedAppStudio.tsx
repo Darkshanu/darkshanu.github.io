@@ -709,9 +709,8 @@ export default function UnifiedAppStudio() {
           ? "donghua-anime"
           : "seedance-photoreal";
         const durMatch = promptText.match(/\b(\d{1,2})\s*(?:s|sec|second|seconds)\b/i);
-        const targetDurationSec = durMatch
-          ? Math.max(10, Math.min(30, parseInt(durMatch[1], 10)))
-          : 15;
+        const rawDur = durMatch ? parseInt(durMatch[1], 10) : 15;
+        const targetDurationSec: 15 | 30 | 45 = rawDur >= 40 ? 45 : rawDur >= 22 ? 30 : 15;
 
         const storyboard = await generateStoryboardAuto({
           prompt: promptText,
