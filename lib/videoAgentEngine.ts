@@ -106,6 +106,11 @@ const STOP_WORDS = new Set([
   "45s", "60s", "sath", "sab", "hona",
 ]);
 
+const STOCK_META_STOP_WORDS = new Set([
+  "ultra", "real", "realistic", "cinema", "cinematic", "photoreal", "8k", "4k",
+  "hyper", "detailed", "hdr", "epic", "futuristic",
+]);
+
 const HINGLISH_TOPIC_MAP: Record<string, string> = {
   bike: "superbike motorcycle",
   gaadi: "hypercar",
@@ -185,15 +190,15 @@ export const QUICK_AGENT_PROMPTS: Array<{
     cinemaStyle: "seedance-photoreal",
   },
   {
-    label: "Neon Cyber Bike Race",
-    prompt: "Futuristic neon cyberpunk city superbike race in midnight rain",
+    label: "3 AI Tools Changing 2026",
+    prompt: "3 free AI secret tools that automate content creation fast in 2026",
     format: "reels-shorts",
     mood: "high-energy",
     cinemaStyle: "cyber-neon",
   },
   {
-    label: "Donghua Sky Temple Legend",
-    prompt: "Ancient floating martial arts temple above misty clouds at golden sunset",
+    label: "3D Donghua Dragon Battle",
+    prompt: "Epic 3D donghua spirit warrior summoning lightning dragon above cloudy mountain peaks",
     format: "reels-shorts",
     mood: "creator-warm",
     cinemaStyle: "donghua-anime",
@@ -375,7 +380,7 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         badge: "SCENE 02 · FULL THROTTLE",
         headline: toHeadlineCase(`${keywords[0] || "CYBER"} OVERDRIVE`),
         narration: isHindiHinglish
-          ? "Chamakती roshni aur tez raftar sab kuch peeche chhod rahi hai!"
+          ? "Chamakti roshni aur tez raftar sab kuch peeche chhod rahi hai!"
           : "Speed surges past glowing towers as engines tear through the night!",
         visualPrompt: `dynamic high speed rolling motion blur tracking shot of ${fullSubject}, vibrant neon light trails, dramatic depth`,
       },
@@ -590,13 +595,19 @@ async function generateHordeSceneImageBlob(params: {
   height: number;
   models: string[];
   timeoutMs: number;
+  initialDelayMs?: number;
 }): Promise<Blob | null> {
-  const w = align64(params.width);
-  const h = align64(params.height);
+  if (params.initialDelayMs && params.initialDelayMs > 0) {
+    await new Promise((r) => window.setTimeout(r, params.initialDelayMs));
+  }
+
+  // Keep anonymous-tier requests strictly under AI Horde's free KudosUpfront cap (~12 kudos)
+  const w = align64(params.width >= params.height ? (params.width === params.height ? 512 : 640) : 448);
+  const h = align64(params.height > params.width ? 704 : params.width === params.height ? 512 : 448);
   const deadline = Date.now() + params.timeoutMs;
 
-  try {
-    const submitRes = await fetch("https://aihorde.net/api/v2/generate/async", {
+  const postAsync = async () =>
+    fetch("https://aihorde.net/api/v2/generate/async", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -611,16 +622,22 @@ async function generateHordeSceneImageBlob(params: {
         params: {
           width: w,
           height: h,
-          steps: 20,
-          cfg_scale: 7,
-          sampler_name: "k_dpmpp_2m",
-          karras: true,
+          steps: 14,
+          cfg_scale: 6.5,
+          sampler_name: "k_euler_a",
+          karras: false,
           n: 1,
         },
         models: params.models,
       }),
     });
 
+  try {
+    let submitRes = await postAsync();
+    if (submitRes.status === 429) {
+      await new Promise((r) => window.setTimeout(r, 1250));
+      submitRes = await postAsync();
+    }
     if (!submitRes.ok) return null;
     const submitted = (await submitRes.json()) as { id?: string };
     if (!submitted.id) return null;
@@ -904,7 +921,7 @@ async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> 
 }
 
 /**
- * Generates custom prompt-matched AI cinema artwork per scene using dynamic active AI Horde GPUs + FLUX.1-schnell.
+ * Generates custom prompt-matched AI cinema artwork for EVERY scene using FLUX.1-schnell batches + AI Horde GPUs.
  */
 export async function enrichScenesWithRealVisuals(params: {
   scenes: VideoScene[];
@@ -921,62 +938,65 @@ export async function enrichScenesWithRealVisuals(params: {
   const suffix = buildStyleSuffix(cinemaStyle);
   const translatedTopic = translateTopicWords(cleanTopicLabel(topicPrompt)) || cleanTopicLabel(topicPrompt);
 
-  // Use clean 9:16 (512x896), 16:9 (768x512), or 1:1 (640x640) for rapid high-detail AI rendering
-  const aiWidth = width >= height ? (width === height ? 640 : 768) : 512;
-  const aiHeight = height > width ? 896 : width === height ? 640 : 512;
+  // FLUX 9:16 (576x1024), 16:9 (960x544), 1:1 (768x768)
+  const fluxW = width >= height ? (width === height ? 768 : 960) : 576;
+  const fluxH = height > width ? 1024 : width === height ? 768 : 544;
 
+  const generatedBlobs: Array<Blob | null> = new Array(scenes.length).fill(null);
   let doneCount = 0;
 
-  const generatedBlobs = await Promise.all(
-    scenes.map(async (scene, idx) => {
-      const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
-      const rotatedModels = [
-        activeModels[idx % activeModels.length],
-        ...activeModels.filter((_, mIdx) => mIdx !== idx % activeModels.length).slice(0, 3),
-      ];
+  // Run in batches of 2 so every scene gets its own dedicated FLUX.1-schnell GPU + staggered AI Horde race
+  for (let start = 0; start < scenes.length; start += FLUX_SPACES.length) {
+    const batch = scenes.slice(start, start + FLUX_SPACES.length);
+    await Promise.all(
+      batch.map(async (scene, slotIdx) => {
+        const idx = start + slotIdx;
+        const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
+        const rotatedModels = [
+          activeModels[idx % activeModels.length],
+          ...activeModels.filter((_, mIdx) => mIdx !== idx % activeModels.length).slice(0, 3),
+        ];
 
-      const hordePromise = generateHordeSceneImageBlob({
-        prompt: fullPrompt,
-        width: aiWidth,
-        height: aiHeight,
-        models: rotatedModels,
-        timeoutMs: 56000,
-      });
-
-      // Only race FLUX on Scene 0 & 1 (1 request per ZeroGPU mirror so concurrency never triggers 429/error)
-      let blob: Blob | null = null;
-      if (idx < FLUX_SPACES.length) {
         const fluxPromise = callSingleFluxSpace({
-          base: FLUX_SPACES[idx],
+          base: FLUX_SPACES[slotIdx % FLUX_SPACES.length],
           prompt: fullPrompt,
-          w: aiWidth,
-          h: aiHeight,
-          seed: 5100 + idx * 97 + Math.floor(Math.random() * 400),
-          timeoutMs: 22000,
+          w: fluxW,
+          h: fluxH,
+          seed: 5100 + idx * 131 + Math.floor(Math.random() * 400),
+          timeoutMs: 24000,
         });
 
-        blob = await Promise.race([
+        const hordePromise = generateHordeSceneImageBlob({
+          prompt: fullPrompt,
+          width,
+          height,
+          models: rotatedModels,
+          timeoutMs: 42000,
+          initialDelayMs: slotIdx * 650,
+        });
+
+        const winner = await Promise.race([
           fluxPromise.then((b) => (b ? b : hordePromise)),
           hordePromise.then((b) => (b ? b : fluxPromise)),
         ]);
-      } else {
-        blob = await hordePromise;
-      }
 
-      doneCount += 1;
-      onProgress?.(`Rendered AI cinema scene (${doneCount}/${scenes.length})...`);
-      return blob;
-    })
-  );
+        generatedBlobs[idx] = winner;
+        doneCount += 1;
+        onProgress?.(`Rendered AI cinema scene (${doneCount}/${scenes.length})...`);
+      })
+    );
+  }
 
-  // Emergency photo fallback ONLY if any shot missed both AI Horde & FLUX
+  // Emergency fallback ONLY if an individual scene failed BOTH FLUX & AI Horde
   const hasMissing = generatedBlobs.some((b) => !b);
   let backupPool: string[] = [];
   if (hasMissing) {
-    const keywords = extractKeywords(cleanTopicLabel(topicPrompt));
-    backupPool = await queryCommonsCleanPhotoUrls(
-      `${keywords.slice(-2).join(" ")} night`.trim() || "neon night city"
+    const subjectTokens = extractKeywords(cleanTopicLabel(topicPrompt)).filter(
+      (k) => !STOCK_META_STOP_WORDS.has(k)
     );
+    const searchQuery =
+      subjectTokens.slice(0, 3).join(" ").trim() || "cyberpunk neon city";
+    backupPool = await queryCommonsCleanPhotoUrls(searchQuery);
   }
 
   return Promise.all(
@@ -1021,19 +1041,9 @@ export async function fetchSceneVisualBlobUrl(params: {
 }): Promise<string | null> {
   if (params.cinemaStyle === "motion-minimal") return null;
 
-  const w = params.width >= params.height ? 768 : 512;
-  const h = params.height > params.width ? 896 : 512;
+  const w = params.width >= params.height ? (params.width === params.height ? 768 : 960) : 576;
+  const h = params.height > params.width ? 1024 : params.width === params.height ? 768 : 544;
   const prompt = `${translateTopicWords(params.visualPrompt) || params.visualPrompt}, ${buildStyleSuffix(params.cinemaStyle)}`;
-
-  const models = await fetchActiveHordeModels(params.cinemaStyle);
-  const hordeBlob = await generateHordeSceneImageBlob({
-    prompt,
-    width: w,
-    height: h,
-    models: models.slice(0, 4),
-    timeoutMs: 45000,
-  });
-  if (hordeBlob) return URL.createObjectURL(hordeBlob);
 
   const fluxBlob = await callSingleFluxSpace({
     base: FLUX_SPACES[(params.seed ?? 0) % FLUX_SPACES.length],
@@ -1041,9 +1051,19 @@ export async function fetchSceneVisualBlobUrl(params: {
     w,
     h,
     seed: params.seed ?? Math.floor(Math.random() * 99999),
-    timeoutMs: 22000,
+    timeoutMs: 24000,
   });
   if (fluxBlob) return URL.createObjectURL(fluxBlob);
+
+  const models = await fetchActiveHordeModels(params.cinemaStyle);
+  const hordeBlob = await generateHordeSceneImageBlob({
+    prompt,
+    width: params.width,
+    height: params.height,
+    models: models.slice(0, 4),
+    timeoutMs: 42000,
+  });
+  if (hordeBlob) return URL.createObjectURL(hordeBlob);
 
   const artBlob = await renderProceduralArtworkBlob({
     prompt: params.visualPrompt,
@@ -1056,7 +1076,7 @@ export async function fetchSceneVisualBlobUrl(params: {
 }
 
 /**
- * Generates ultra-detailed AI artwork via live AI Horde GPUs & FLUX.1-schnell.
+ * Generates ultra-detailed AI artwork via FLUX.1-schnell & active AI Horde GPUs.
  */
 export async function generateFreeStudioImageBlob(params: {
   prompt: string;
@@ -1067,24 +1087,24 @@ export async function generateFreeStudioImageBlob(params: {
   const translatedPrompt = translateTopicWords(cleanTopicLabel(params.prompt)) || params.prompt;
   const fullPrompt = `${translatedPrompt}, ultra realistic 8k detailed artwork, dramatic lighting, razor sharp, zero text`;
 
-  const w = params.width >= params.height ? (params.width === params.height ? 640 : 768) : 512;
-  const h = params.height > params.width ? 896 : params.height === params.width ? 640 : 512;
+  const fluxW = params.width >= params.height ? (params.width === params.height ? 768 : 960) : 576;
+  const fluxH = params.height > params.width ? 1024 : params.width === params.height ? 768 : 544;
 
   const models = await fetchActiveHordeModels("seedance-photoreal");
   const hordePromise = generateHordeSceneImageBlob({
     prompt: fullPrompt,
-    width: w,
-    height: h,
+    width: params.width,
+    height: params.height,
     models: models.slice(0, 4),
-    timeoutMs: 45000,
+    timeoutMs: 42000,
   });
   const fluxPromise = callSingleFluxSpace({
     base: FLUX_SPACES[(params.seed ?? 0) % FLUX_SPACES.length],
     prompt: fullPrompt,
-    w,
-    h,
+    w: fluxW,
+    h: fluxH,
     seed: params.seed ?? Math.floor(Math.random() * 999999),
-    timeoutMs: 22000,
+    timeoutMs: 24000,
   });
 
   const winner = await Promise.race([
