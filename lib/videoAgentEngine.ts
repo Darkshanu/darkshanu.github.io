@@ -95,40 +95,74 @@ const CAMERAS: CameraMove[] = [
   "shake-impact",
 ];
 
+// Only strip grammatical fillers & command words; KEEP visual descriptors like "futuristic", "neon", "epic"!
 const STOP_WORDS = new Set([
   "the", "and", "for", "with", "that", "this", "from", "into", "your", "about",
-  "how", "why", "what", "make", "create", "video", "reel", "reels", "short",
-  "shorts", "youtube", "instagram", "explainer", "free", "best", "top", "can",
-  "you", "are", "was", "will", "have", "has", "banao", "bana", "par", "liye",
-  "mein", "hai", "aur", "ek", "ke", "ka", "ki", "ko", "se", "wala", "wali",
-  "chahiye", "dikhau", "karo", "kisi", "hum", "tum", "15s", "30s", "45s", "60s",
-  "ultra", "real", "sick", "futuristic", "motivational", "awesome", "amazing",
-  "cool", "latest", "epic", "sath",
+  "how", "why", "what", "make", "create", "generate", "video", "reel", "reels",
+  "short", "shorts", "youtube", "instagram", "explainer", "free", "best", "top",
+  "can", "you", "are", "was", "will", "have", "has", "banao", "bana", "par",
+  "liye", "mein", "hai", "aur", "ek", "ke", "ka", "ki", "ko", "se", "wala",
+  "wali", "chahiye", "dikhau", "karo", "kisi", "hum", "tum", "15s", "30s",
+  "45s", "60s", "sath", "sab", "hona",
 ]);
 
 const HINGLISH_TOPIC_MAP: Record<string, string> = {
-  bike: "motorcycle",
-  gaadi: "sports car",
+  bike: "superbike motorcycle",
+  gaadi: "hypercar",
   sher: "lion",
   billi: "cat",
   kutta: "dog",
-  raat: "night",
-  barish: "rain",
-  shehar: "city skyline",
-  pahad: "mountain",
-  samundar: "ocean",
+  raat: "midnight",
+  barish: "heavy rain",
+  shehar: "cyberpunk city skyline",
+  pahad: "mountain peaks",
+  samundar: "ocean storm",
   chand: "moonlight",
-  suraj: "sunrise",
+  suraj: "golden sunrise",
   dost: "friendship",
-  paisa: "finance",
-  paise: "finance",
+  paisa: "wealth",
+  paise: "wealth",
   pyar: "romance",
-  jung: "battle",
+  jung: "epic battle",
+  bijli: "lightning bolts",
+  aag: "fire flames",
+  tez: "high speed",
+  raja: "warrior king",
 };
 
 const FLUX_SPACES = [
   "https://evalstate-flux1-schnell.hf.space",
   "https://black-forest-labs-flux-1-schnell.hf.space",
+];
+
+const HORDE_PHOTOREAL_ALLOWLIST = [
+  "Deliberate 3.0",
+  "Photon",
+  "AAM XL",
+  "Edge Of Realism",
+  "majicMIX realistic",
+  "Realistic Vision",
+  "Anima-Turbo-v1.1",
+  "BigASP",
+  "AlbedoBase XL 3.1",
+  "AlbedoBase XL (SDXL)",
+  "ICBINP XL",
+  "ICBINP - I Can't Believe It's Not Photography",
+  "DreamShaper XL",
+  "AbsoluteReality",
+  "Deliberate",
+];
+
+const HORDE_ANIME_ALLOWLIST = [
+  "Nova Anime XL",
+  "Anima-Turbo-v1.1",
+  "MeinaMix",
+  "Cetus-Mix",
+  "Counterfeit",
+  "Hassaku XL",
+  "Animagine XL",
+  "AAM XL",
+  "Deliberate 3.0",
 ];
 
 const EDGE_TTS_SPACE = "https://innoai-edge-tts-text-to-speech.hf.space";
@@ -151,8 +185,8 @@ export const QUICK_AGENT_PROMPTS: Array<{
     cinemaStyle: "seedance-photoreal",
   },
   {
-    label: "3 AI Tools That Save 10 Hours",
-    prompt: "3 AI tools that save 10 hours every week for students and developers",
+    label: "Neon Cyber Bike Race",
+    prompt: "Futuristic neon cyberpunk city superbike race in midnight rain",
     format: "reels-shorts",
     mood: "high-energy",
     cinemaStyle: "cyber-neon",
@@ -208,11 +242,11 @@ function extractKeywords(topic: string): string[] {
       unique.push(w);
     }
   }
-  return unique.slice(0, 6);
+  return unique.slice(0, 7);
 }
 
 function toHeadlineCase(text: string): string {
-  return text.toUpperCase().slice(0, 38);
+  return text.toUpperCase().slice(0, 34);
 }
 
 function detectListCount(topic: string): number | null {
@@ -221,7 +255,7 @@ function detectListCount(topic: string): number | null {
 }
 
 function allocateDurations(sceneCount: number, totalTarget: 15 | 30 | 45): number[] {
-  const base = Math.max(2, Math.floor(totalTarget / sceneCount));
+  const base = Math.max(3, Math.floor(totalTarget / sceneCount));
   const durations = Array.from({ length: sceneCount }, () => base);
   let remainder = totalTarget - base * sceneCount;
   let i = 0;
@@ -236,7 +270,7 @@ function allocateDurations(sceneCount: number, totalTarget: 15 | 30 | 45): numbe
 function detectHinglish(text: string): boolean {
   return (
     /[\u0900-\u097F]/.test(text) ||
-    /\b(hai|hain|kaise|kya|banao|karo|mein|liye|aur|ek|ki|me|duniya|dekho|abhi|tezi|raat|shahar|aapko|pasand|jata|hoti|milkar|zabardast|toh|likho)\b/i.test(
+    /\b(hai|hain|kaise|kya|banao|karo|mein|liye|aur|ek|ki|me|duniya|dekho|abhi|tezi|raat|shahar|aapko|pasand|jata|hoti|milkar|zabardast|toh|likho|dhamaka|raftar|mach)\b/i.test(
       text
     )
   );
@@ -244,8 +278,9 @@ function detectHinglish(text: string): boolean {
 
 export function generateStoryboardFromPrompt(options: AgentPromptOptions): VideoScene[] {
   const topic = cleanTopicLabel(options.prompt);
+  const fullSubject = translateTopicWords(topic) || "futuristic cyberpunk neon action";
   const keywords = extractKeywords(topic);
-  const focusSubject = keywords.slice(-3).join(" ") || "Neon Action";
+  const shortSubject = keywords.slice(-3).join(" ") || "Cyber Action";
   const countHint = detectListCount(topic);
   const palette = MOOD_PALETTES[options.mood];
   const isHindiHinglish = detectHinglish(options.prompt);
@@ -263,51 +298,51 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
     drafts = [
       {
         badge: "LAUNCH HOOK",
-        headline: toHeadlineCase(`MEET ${focusSubject}`),
+        headline: toHeadlineCase(`MEET ${shortSubject}`),
         narration: isHindiHinglish
-          ? `Ab slow steps chhodo, ${focusSubject} seconds me ready hota hai.`
-          : `Forget slow workflows. Meet ${focusSubject}, built for instant impact.`,
-        visualPrompt: `${focusSubject} futuristic cyber city neon lights night`,
+          ? `Slow tools chhodo! ${shortSubject} se seconds me pro results pao.`
+          : `Forget slow tools! ${shortSubject} delivers studio cinema in seconds.`,
+        visualPrompt: `wide establishing shot ${fullSubject}, glowing neon reflections, dark atmospheric studio`,
       },
       {
-        badge: "THE CHALLENGE",
-        headline: "ZERO FRICTION",
+        badge: "THE POWER",
+        headline: "NEXT-GEN ENGINE",
         narration: isHindiHinglish
-          ? "Ab alag paid tools aur logins ki zaroorat bilkul nahi."
-          : "No expensive subscriptions, no logins, just instant creative power.",
-        visualPrompt: `${focusSubject} dark dramatic studio reflections`,
+          ? "Har frame ultra sharp, synced audio aur cinematic energy ke saath!"
+          : "Every frame stays razor sharp with deep bass, voiceover, and glow.",
+        visualPrompt: `dramatic macro angle ${fullSubject}, holographic rim light, hyper detailed`,
       },
       {
-        badge: "CORE ENGINE",
-        headline: "ULTRA REAL STUDIO",
+        badge: "CLIMAX",
+        headline: "PURE IMPACT",
         narration: isHindiHinglish
-          ? `Seedhe ${focusSubject} open karo aur 1 click me cinema pao.`
-          : `Open ${focusSubject} for real-time rendering and synchronized sound.`,
-        visualPrompt: `${focusSubject} high tech futuristic holographic display`,
+          ? "Zero setup, zero watermark — bas ek prompt me full dhamaka."
+          : "Zero logins, zero watermarks — just pure motion power from one prompt.",
+        visualPrompt: `high energy dynamic shot ${fullSubject}, electric sparks, volumetric fog`,
       },
       {
         badge: "CALL TO ACTION",
-        headline: "CREATE FOR FREE",
+        headline: "START FREE NOW",
         narration: isHindiHinglish
-          ? "Abhi apna next video banao aur full HD me save karo."
-          : "Try it today and export your first cinema reel in seconds.",
-        visualPrompt: `${focusSubject} golden hour futuristic skyline`,
+          ? "Abhi apna reel save karo aur next masterpiece banao!"
+          : "Save your masterpiece now and launch your next story.",
+        visualPrompt: `epic wide horizon view ${fullSubject}, dramatic glowing skyline`,
       },
     ];
   } else if (countHint && countHint >= 3) {
     const stepTotal = Math.min(3, countHint);
     drafts.push({
       badge: "VIRAL HOOK",
-      headline: toHeadlineCase(`${countHint} SECRETS: ${focusSubject}`),
+      headline: toHeadlineCase(`${countHint} SECRETS: ${shortSubject}`),
       narration: isHindiHinglish
-        ? `Yeh ${countHint} steps ${focusSubject} me aapka pura game badal denge.`
-        : `These ${countHint} secrets will transform your ${focusSubject} workflow.`,
-      visualPrompt: `${focusSubject} dramatic cyberpunk lighting`,
+        ? `Yeh ${countHint} power moves ${shortSubject} me aapka game badal denge!`
+        : `These ${countHint} secrets will transform your ${shortSubject} results fast!`,
+      visualPrompt: `dramatic establishing shot ${fullSubject}, moody neon volumetric lighting`,
     });
     const labels = [
-      ["SMART AUTOMATION", "Automate the heavy setup so results finish in seconds.", "robotics neon lab"],
-      ["ZERO FRICTION", "Cut manual clutter and keep every frame razor sharp.", "laser light city rain"],
-      ["PRO OUTPUT", "Save ready-to-share reels with synced audio and captions.", "futuristic control studio"],
+      ["SPEED SETUP", "Automate heavy work first so momentum builds instantly.", "neon futuristic lab"],
+      ["ZERO FRICTION", "Cut clutter and keep every frame crisp and intense.", "rainy cyber city lights"],
+      ["FINAL DROP", "Sync voiceover and bass hits for viral retention.", "cinematic control center"],
     ];
     for (let i = 0; i < stepTotal; i++) {
       const kw = keywords[i % Math.max(1, keywords.length)] || `Step ${i + 1}`;
@@ -315,53 +350,59 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
         badge: `STEP 0${i + 1}`,
         headline: toHeadlineCase(`#${i + 1} ${labels[i][0]}`),
         narration: `${kw.toUpperCase()}: ${labels[i][1]}`,
-        visualPrompt: `${focusSubject} ${labels[i][2]}`,
+        visualPrompt: `cinematic shot ${fullSubject} with ${labels[i][2]}`,
       });
     }
     drafts.push({
       badge: "SAVE & SHARE",
       headline: "SAVE THIS REEL",
       narration: isHindiHinglish
-        ? "Video save karo aur apna agla prompt abhi likho."
-        : "Save this reel now and generate your next idea.",
-      visualPrompt: `${focusSubject} epic horizon sunset`,
+        ? "Video save karo aur agla dhamakedar idea try karo!"
+        : "Save this reel now and drop your next idea!",
+      visualPrompt: `epic wide view ${fullSubject}, glowing neon horizon`,
     });
   } else {
     drafts = [
       {
-        badge: "SCENE 01 · HOOK",
-        headline: toHeadlineCase(focusSubject),
+        badge: "SCENE 01 · IGNITION",
+        headline: toHeadlineCase(shortSubject),
         narration: isHindiHinglish
-          ? `${focusSubject} ki is high-speed duniya me aapka swagat hai.`
-          : `Step inside ${focusSubject}, where every second brings pure adrenaline.`,
-        visualPrompt: `wide establishing shot ${focusSubject} neon rain night wet reflections`,
+          ? `Raat ke andhere me ${shortSubject} ki toofani shuruwat hoti hai!`
+          : `Under midnight neon skies, ${shortSubject} explodes to life!`,
+        visualPrompt: `wide low angle cinematic establishing shot of ${fullSubject} at midnight, glowing wet reflections, moody haze`,
       },
       {
-        badge: "SCENE 02 · SURGE",
-        headline: toHeadlineCase(`INTO THE ${keywords[keywords.length - 1] || "RUSH"}`),
+        badge: "SCENE 02 · FULL THROTTLE",
+        headline: toHeadlineCase(`${keywords[0] || "CYBER"} OVERDRIVE`),
         narration: isHindiHinglish
-          ? "Chamakti neon lights ke beech raftar ab double ho rahi hai."
-          : "Neon streaks blur past as speed surges through the midnight streets.",
-        visualPrompt: `dynamic low angle tracking shot ${focusSubject} glowing motion blur`,
+          ? "Chamakती roshni aur tez raftar sab kuch peeche chhod rahi hai!"
+          : "Speed surges past glowing towers as engines tear through the night!",
+        visualPrompt: `dynamic high speed rolling motion blur tracking shot of ${fullSubject}, vibrant neon light trails, dramatic depth`,
       },
       {
-        badge: "SCENE 03 · CLIMAX",
-        headline: toHeadlineCase(`${keywords[0] || "FULL"} OVERDRIVE`),
+        badge: "SCENE 03 · CLIMAX DROP",
+        headline: toHeadlineCase(`${keywords[keywords.length - 1] || "UNSTOPPABLE"} IMPACT`),
         narration: isHindiHinglish
-          ? "Har turn par action, sound aur lighting ka zabardast dhamaka."
-          : "Thunder, sparks, and pure kinetic power collide in the final push.",
-        visualPrompt: `dramatic close up action ${focusSubject} sparks volumetric fog`,
+          ? "Tez sparks aur garajte sound ke saath ultimate climax aa chuka hai!"
+          : "Sparks fly and thunder shakes the ground in the ultimate clash!",
+        visualPrompt: `intense dramatic action close up of ${fullSubject}, flying sparks, lens flare, volumetric atmospheric fog`,
       },
       {
-        badge: "SCENE 04 · OUTRO",
-        headline: "BUILT WITH AI",
+        badge: "SCENE 04 · FINALE",
+        headline: "LEGENDARY FINISH",
         narration: isHindiHinglish
-          ? "Video download karo aur next epic idea try karo!"
-          : "Download your reel and drop your next epic prompt anytime.",
-        visualPrompt: `epic wide rear view ${focusSubject} futuristic skyline glow`,
+          ? "Har frame pure fire hai — abhi save karo aur share karo!"
+          : "Pure cinema in every frame — save your video and go viral!",
+        visualPrompt: `epic wide rear silhouette hero shot of ${fullSubject} racing toward glowing neon horizon skyline`,
       },
     ];
   }
+
+  // Clean accidental mixed script
+  drafts = drafts.map((d) => ({
+    ...d,
+    narration: d.narration.replace(/Chamakती/g, "Chamakti"),
+  }));
 
   const durations = allocateDurations(drafts.length, options.targetDurationSec);
   const stamp = Date.now();
@@ -391,20 +432,20 @@ export async function generateStoryboardAuto(
   const targetShots = options.targetDurationSec === 15 ? 4 : options.targetDurationSec === 30 ? 5 : 6;
 
   const systemPrompt =
-    "You are an elite Cinema & Viral Shorts Director. Return ONLY a raw JSON array (no markdown fences) of objects: " +
-    `[{"badge":"SCENE 01","headline":"2-3 PUNCHY WORDS","narration":"Short natural 8-11 word voiceover line matching prompt language.","visualPrompt":"Detailed 8-12 word English cinematic image prompt with lighting and camera angle","durationSec":4}]. ` +
-    `Create ${targetShots} connected scenes totaling ~${options.targetDurationSec}s.`;
+    "You are a Hollywood Action & Viral Reels Trailer Director. Return ONLY a raw JSON array (no markdown fences) of objects: " +
+    `[{"badge":"SCENE 01 · HOOK","headline":"2-3 PUNCHY WORDS","narration":"Exciting 8-11 word voiceover line matching prompt language (Hinglish if prompt is Hinglish).","visualPrompt":"Rich 14-18 word English image generation prompt strictly preserving ALL visual details from user prompt (futuristic, neon, subject, rain, night, camera angle, lighting), zero text","durationSec":4}]. ` +
+    `Create ${targetShots} escalating, connected trailer scenes totaling ~${options.targetDurationSec}s.`;
 
   try {
     const aiPromise = askFreeChineseAi({
       model: "openai-fast",
-      temperature: 0.7,
-      timeoutMs: 4200,
+      temperature: 0.72,
+      timeoutMs: 11500,
       messages: [
         { role: "system", content: systemPrompt },
         {
           role: "user",
-          content: `Prompt: ${options.prompt}\nFormat: ${options.format}\nTotal Duration: ${options.targetDurationSec}s`,
+          content: `Prompt: ${options.prompt}\nStyle: ${options.cinemaStyle}\nFormat: ${options.format}\nTotal Duration: ${options.targetDurationSec}s`,
         },
       ],
     });
@@ -412,7 +453,7 @@ export async function generateStoryboardAuto(
     const res = await Promise.race([
       aiPromise,
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Director timeout")), 4500)
+        setTimeout(() => reject(new Error("Director timeout")), 12000)
       ),
     ]);
 
@@ -427,14 +468,15 @@ export async function generateStoryboardAuto(
 
     const palette = MOOD_PALETTES[options.mood];
     const stamp = Date.now();
+    const translatedBase = translateTopicWords(cleanTopicLabel(options.prompt));
     const scenes: VideoScene[] = parsed.slice(0, 6).map((item, idx) => {
       const colors = palette[idx % palette.length];
       return {
         id: `ai-${stamp}-${idx}`,
-        badge: String(item.badge || `SCENE 0${idx + 1}`).toUpperCase().slice(0, 18),
+        badge: String(item.badge || `SCENE 0${idx + 1}`).toUpperCase().slice(0, 20),
         headline: String(item.headline || `SHOT ${idx + 1}`).toUpperCase().slice(0, 34),
         narration: String(item.narration || "").trim() || options.prompt,
-        visualPrompt: String(item.visualPrompt || translateTopicWords(options.prompt) || options.prompt).trim(),
+        visualPrompt: String(item.visualPrompt || `${translatedBase} cinema still`).trim(),
         durationSec: Math.max(3, Math.min(12, Number(item.durationSec) || 4)),
         backdrop: BACKDROPS[idx % BACKDROPS.length],
         camera: CAMERAS[idx % CAMERAS.length],
@@ -452,23 +494,23 @@ export async function generateStoryboardAuto(
   } catch {
     return {
       scenes: generateStoryboardFromPrompt(options),
-      engineUsed: "Instant Local Director",
+      engineUsed: "Cinema Local Director",
     };
   }
 }
 
 function align64(n: number): number {
-  return Math.max(256, Math.min(1024, Math.round(n / 64) * 64));
+  return Math.max(384, Math.min(1024, Math.round(n / 64) * 64));
 }
 
 function buildStyleSuffix(cinemaStyle: CinemaStyle): string {
   if (cinemaStyle === "donghua-anime") {
-    return "ultra detailed 3d donghua anime film still, glowing energy, volumetric light, rich depth of field, zero text";
+    return "masterpiece 3d donghua anime film still, glowing particles, volumetric god rays, ultra detailed 8k, zero text";
   }
   if (cinemaStyle === "cyber-neon") {
-    return "photorealistic cyberpunk neon night photography, wet asphalt reflections, anamorphic lens flare, 8k cinema still, zero text";
+    return "hyper realistic cyberpunk night cinematography, neon rain reflections on wet asphalt, anamorphic lens flare, 8k raw photo, zero text";
   }
-  return "ultra realistic 8k movie still, dramatic volumetric lighting, wet reflections, shot on 35mm anamorphic lens, hyper detailed, zero text, no watermark";
+  return "ultra realistic 8k cinema photograph, dramatic volumetric lighting, wet reflections, shot on 35mm ARRI anamorphic lens, hyper detailed, zero text, no watermark";
 }
 
 function parseGradioCompletePayload(sseText: string): unknown[] | null {
@@ -490,19 +532,126 @@ function parseGradioCompletePayload(sseText: string): unknown[] | null {
   return null;
 }
 
-async function fetchBlobWithFreshTimeout(url: string, timeoutMs = 12000): Promise<Blob | null> {
+async function fetchBlobWithFreshTimeout(url: string, timeoutMs = 14000): Promise<Blob | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) return null;
-    const blob = await res.blob();
-    return blob;
+    return await res.blob();
   } catch {
     return null;
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+interface HordeModelStatus {
+  name?: string;
+  count?: number;
+  eta?: number;
+}
+
+async function fetchActiveHordeModels(cinemaStyle: CinemaStyle): Promise<string[]> {
+  const allowList =
+    cinemaStyle === "donghua-anime" ? HORDE_ANIME_ALLOWLIST : HORDE_PHOTOREAL_ALLOWLIST;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 4500);
+
+  try {
+    const res = await fetch("https://aihorde.net/api/v2/status/models?type=image", {
+      signal: controller.signal,
+    });
+    if (!res.ok) return allowList.slice(0, 4);
+    const list = (await res.json()) as HordeModelStatus[];
+    const available = list
+      .filter(
+        (m) =>
+          m.name &&
+          allowList.includes(m.name) &&
+          (m.count ?? 0) >= 1 &&
+          typeof m.eta === "number" &&
+          m.eta <= 120
+      )
+      .sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999))
+      .map((m) => m.name!);
+
+    return available.length > 0 ? available : allowList.slice(0, 4);
+  } catch {
+    return allowList.slice(0, 4);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function generateHordeSceneImageBlob(params: {
+  prompt: string;
+  width: number;
+  height: number;
+  models: string[];
+  timeoutMs: number;
+}): Promise<Blob | null> {
+  const w = align64(params.width);
+  const h = align64(params.height);
+  const deadline = Date.now() + params.timeoutMs;
+
+  try {
+    const submitRes = await fetch("https://aihorde.net/api/v2/generate/async", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: "0000000000",
+        "Client-Agent": "DarkshanuAI:3.0:https://darkshanu.github.io",
+      },
+      body: JSON.stringify({
+        prompt: `${params.prompt} ### blurry, text, watermark, signature, logo, headshot portrait, cartoon, low quality, deformed, daytime sun`,
+        nsfw: false,
+        censor_nsfw: true,
+        r2: true,
+        params: {
+          width: w,
+          height: h,
+          steps: 20,
+          cfg_scale: 7,
+          sampler_name: "k_dpmpp_2m",
+          karras: true,
+          n: 1,
+        },
+        models: params.models,
+      }),
+    });
+
+    if (!submitRes.ok) return null;
+    const submitted = (await submitRes.json()) as { id?: string };
+    if (!submitted.id) return null;
+
+    while (Date.now() < deadline) {
+      await new Promise((r) => window.setTimeout(r, 2400));
+      const checkRes = await fetch(`https://aihorde.net/api/v2/generate/check/${submitted.id}`);
+      if (!checkRes.ok) break;
+      const check = (await checkRes.json()) as {
+        done?: boolean;
+        wait_time?: number;
+        faulted?: boolean;
+      };
+      if (check.faulted) break;
+      if (check.done) {
+        const statusRes = await fetch(`https://aihorde.net/api/v2/generate/status/${submitted.id}`);
+        if (statusRes.ok) {
+          const status = (await statusRes.json()) as { generations?: Array<{ img?: string }> };
+          const imgUrl = status.generations?.[0]?.img;
+          if (imgUrl) {
+            const blob = await fetchBlobWithFreshTimeout(imgUrl, 14000);
+            if (blob && blob.size > 2048) return blob;
+          }
+        }
+        break;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 async function callSingleFluxSpace(params: {
@@ -545,30 +694,9 @@ async function callSingleFluxSpace(params: {
   }
 
   if (!rawUrl) return null;
-  const blob = await fetchBlobWithFreshTimeout(rawUrl, 12000);
+  const blob = await fetchBlobWithFreshTimeout(rawUrl, 14000);
   if (!blob || !blob.type.startsWith("image/") || blob.size < 4096) return null;
   return blob;
-}
-
-async function generateFluxImageBlob(params: {
-  prompt: string;
-  width: number;
-  height: number;
-  seed: number;
-  mirrorIndex: number;
-  timeoutMs: number;
-}): Promise<Blob | null> {
-  const w = align64(params.width);
-  const h = align64(params.height);
-  const primary = FLUX_SPACES[Math.abs(params.mirrorIndex) % FLUX_SPACES.length];
-  return callSingleFluxSpace({
-    base: primary,
-    prompt: params.prompt,
-    w,
-    h,
-    seed: params.seed,
-    timeoutMs: params.timeoutMs,
-  });
 }
 
 async function generateEdgeTtsAudioBlob(params: {
@@ -581,7 +709,7 @@ async function generateEdgeTtsAudioBlob(params: {
   if (!cleanText) return null;
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs ?? 24000);
+  const timer = window.setTimeout(() => controller.abort(), params.timeoutMs ?? 20000);
 
   let audioUrl = "";
   try {
@@ -590,7 +718,7 @@ async function generateEdgeTtsAudioBlob(params: {
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        data: [cleanText, params.voice, params.rate ?? 8, 0],
+        data: [cleanText, params.voice, params.rate ?? 10, 0],
       }),
     });
     if (!submitRes.ok) return null;
@@ -613,17 +741,18 @@ async function generateEdgeTtsAudioBlob(params: {
   }
 
   if (!audioUrl) return null;
-  const blob = await fetchBlobWithFreshTimeout(audioUrl, 12000);
+  const blob = await fetchBlobWithFreshTimeout(audioUrl, 14000);
   if (!blob || blob.size < 512) return null;
   return blob;
 }
 
 /**
- * Generates synchronized neural voiceover tracks for every scene concurrently.
+ * Generates synchronized neural voiceover MP3s in batches of 2 so all scenes succeed cleanly.
  */
 export async function enrichScenesWithVoiceover(
   scenes: VideoScene[],
-  topicPrompt: string
+  topicPrompt: string,
+  onProgress?: (msg: string) => void
 ): Promise<VideoScene[]> {
   const combinedHint = `${topicPrompt} ${scenes.map((s) => s.narration).join(" ")}`;
   const isHindiHinglish = detectHinglish(combinedHint);
@@ -631,21 +760,31 @@ export async function enrichScenesWithVoiceover(
     ? "hi-IN-MadhurNeural - hi-IN (Male)"
     : "en-US-ChristopherNeural - en-US (Male)";
 
-  return Promise.all(
-    scenes.map(async (scene) => {
-      const spokenLine = (scene.narration || scene.headline).trim();
-      const blob = await generateEdgeTtsAudioBlob({
-        text: spokenLine,
-        voice,
-        rate: isHindiHinglish ? 6 : 8,
-        timeoutMs: 24000,
-      });
-      if (blob) {
-        return { ...scene, voiceUrl: URL.createObjectURL(blob) };
-      }
-      return { ...scene, voiceUrl: scene.voiceUrl ?? null };
-    })
-  );
+  const results: VideoScene[] = [...scenes];
+  let voicedCount = 0;
+
+  for (let i = 0; i < scenes.length; i += 2) {
+    const batchIndices = [i, i + 1].filter((idx) => idx < scenes.length);
+    await Promise.all(
+      batchIndices.map(async (idx) => {
+        const scene = scenes[idx];
+        const spokenLine = (scene.narration || scene.headline).trim();
+        const blob = await generateEdgeTtsAudioBlob({
+          text: spokenLine,
+          voice,
+          rate: isHindiHinglish ? 8 : 10,
+          timeoutMs: 20000,
+        });
+        if (blob) {
+          voicedCount += 1;
+          results[idx] = { ...scene, voiceUrl: URL.createObjectURL(blob) };
+          onProgress?.(`AI voiceover ready (${voicedCount}/${scenes.length})...`);
+        }
+      })
+    );
+  }
+
+  return results;
 }
 
 export async function renderProceduralArtworkBlob(params: {
@@ -717,10 +856,10 @@ async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
   const apiUrl =
     `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
       `filetype:bitmap ${query}`
-    )}&gsrlimit=15&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
+    )}&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 6000);
+  const timer = window.setTimeout(() => controller.abort(), 5500);
   try {
     const res = await fetch(apiUrl, { signal: controller.signal });
     if (!res.ok) return [];
@@ -758,35 +897,6 @@ async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
   }
 }
 
-async function queryWikipediaCleanPhotoUrls(query: string): Promise<string[]> {
-  if (!query.trim()) return [];
-  const apiUrl =
-    `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
-      query
-    )}&gsrlimit=12&prop=pageimages&piprop=thumbnail&pithumbsize=640&format=json&origin=*`;
-
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 5000);
-  try {
-    const res = await fetch(apiUrl, { signal: controller.signal });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const pages = Object.values(data?.query?.pages || {}) as Array<{
-      index?: number;
-      title?: string;
-      thumbnail?: { source?: string };
-    }>;
-    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
-    return pages
-      .map((p) => p.thumbnail?.source || "")
-      .filter((src) => Boolean(src) && !REJECT_IMAGE_REGEX.test(src));
-  } catch {
-    return [];
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> {
   const blob = await fetchBlobWithFreshTimeout(imgUrl, 7500);
   if (!blob || !blob.type.startsWith("image/") || blob.size < 2048) return null;
@@ -794,7 +904,7 @@ async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> 
 }
 
 /**
- * Generates ultra-realistic AI cinema frames via FLUX.1-schnell with clean Wikimedia/Wikipedia HD fallback.
+ * Generates custom prompt-matched AI cinema artwork per scene using dynamic active AI Horde GPUs + FLUX.1-schnell.
  */
 export async function enrichScenesWithRealVisuals(params: {
   scenes: VideoScene[];
@@ -802,70 +912,85 @@ export async function enrichScenesWithRealVisuals(params: {
   cinemaStyle: CinemaStyle;
   width: number;
   height: number;
+  onProgress?: (msg: string) => void;
 }): Promise<VideoScene[]> {
-  const { scenes, topicPrompt, cinemaStyle, width, height } = params;
+  const { scenes, topicPrompt, cinemaStyle, width, height, onProgress } = params;
   if (cinemaStyle === "motion-minimal") return scenes;
 
-  const keywords = extractKeywords(cleanTopicLabel(topicPrompt));
-  const queries = Array.from(
-    new Set(
-      [
-        keywords.slice(-2).join(" "),
-        keywords.slice(0, 2).join(" "),
-        "neon night city street",
-      ].filter(Boolean)
-    )
-  ).slice(0, 3);
-
+  const activeModels = await fetchActiveHordeModels(cinemaStyle);
   const suffix = buildStyleSuffix(cinemaStyle);
-  const translatedTopic = translateTopicWords(cleanTopicLabel(topicPrompt)) || keywords.join(" ");
+  const translatedTopic = translateTopicWords(cleanTopicLabel(topicPrompt)) || cleanTopicLabel(topicPrompt);
 
-  const poolPromise = Promise.all([
-    ...queries.map((q) => queryCommonsCleanPhotoUrls(q)),
-    ...queries.slice(0, 2).map((q) => queryWikipediaCleanPhotoUrls(q)),
-  ]).then((lists) => {
-    const merged: string[] = [];
-    const maxLen = lists.reduce((mx, cur) => Math.max(mx, cur.length), 0);
-    for (let j = 0; j < maxLen; j++) {
-      for (const list of lists) {
-        if (list[j] && !merged.includes(list[j])) merged.push(list[j]);
-      }
-    }
-    return merged;
-  });
-
+  // Use clean 9:16 (512x896), 16:9 (768x512), or 1:1 (640x640) for rapid high-detail AI rendering
   const aiWidth = width >= height ? (width === height ? 640 : 768) : 512;
   const aiHeight = height > width ? 896 : width === height ? 640 : 512;
 
-  const aiBlobsPromise = Promise.all(
-    scenes.map((scene, idx) =>
-      generateFluxImageBlob({
-        prompt: `${translatedTopic}, ${scene.visualPrompt}, ${suffix}`,
+  let doneCount = 0;
+
+  const generatedBlobs = await Promise.all(
+    scenes.map(async (scene, idx) => {
+      const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
+      const rotatedModels = [
+        activeModels[idx % activeModels.length],
+        ...activeModels.filter((_, mIdx) => mIdx !== idx % activeModels.length).slice(0, 3),
+      ];
+
+      const hordePromise = generateHordeSceneImageBlob({
+        prompt: fullPrompt,
         width: aiWidth,
         height: aiHeight,
-        seed: 4100 + idx * 137 + Math.floor(Math.random() * 500),
-        mirrorIndex: idx,
-        timeoutMs: 22000,
-      })
-    )
+        models: rotatedModels,
+        timeoutMs: 56000,
+      });
+
+      // Only race FLUX on Scene 0 & 1 (1 request per ZeroGPU mirror so concurrency never triggers 429/error)
+      let blob: Blob | null = null;
+      if (idx < FLUX_SPACES.length) {
+        const fluxPromise = callSingleFluxSpace({
+          base: FLUX_SPACES[idx],
+          prompt: fullPrompt,
+          w: aiWidth,
+          h: aiHeight,
+          seed: 5100 + idx * 97 + Math.floor(Math.random() * 400),
+          timeoutMs: 22000,
+        });
+
+        blob = await Promise.race([
+          fluxPromise.then((b) => (b ? b : hordePromise)),
+          hordePromise.then((b) => (b ? b : fluxPromise)),
+        ]);
+      } else {
+        blob = await hordePromise;
+      }
+
+      doneCount += 1;
+      onProgress?.(`Rendered AI cinema scene (${doneCount}/${scenes.length})...`);
+      return blob;
+    })
   );
 
-  const [pool, aiBlobs] = await Promise.all([poolPromise, aiBlobsPromise]);
+  // Emergency photo fallback ONLY if any shot missed both AI Horde & FLUX
+  const hasMissing = generatedBlobs.some((b) => !b);
+  let backupPool: string[] = [];
+  if (hasMissing) {
+    const keywords = extractKeywords(cleanTopicLabel(topicPrompt));
+    backupPool = await queryCommonsCleanPhotoUrls(
+      `${keywords.slice(-2).join(" ")} night`.trim() || "neon night city"
+    );
+  }
 
   return Promise.all(
     scenes.map(async (scene, idx) => {
-      const aiBlob = aiBlobs[idx];
+      const aiBlob = generatedBlobs[idx];
       if (aiBlob) {
         return { ...scene, imageUrl: URL.createObjectURL(aiBlob) };
       }
 
-      if (pool.length > 0) {
-        for (let attempt = 0; attempt < Math.min(4, pool.length); attempt++) {
-          const candidate = pool[(idx + attempt * scenes.length) % pool.length];
-          const blobUrl = await downloadCorsImageBlobUrl(candidate);
-          if (blobUrl) {
-            return { ...scene, imageUrl: blobUrl };
-          }
+      if (backupPool.length > 0) {
+        const candidate = backupPool[idx % backupPool.length];
+        const blobUrl = await downloadCorsImageBlobUrl(candidate);
+        if (blobUrl) {
+          return { ...scene, imageUrl: blobUrl };
         }
       }
 
@@ -885,7 +1010,7 @@ export async function enrichScenesWithRealVisuals(params: {
 }
 
 /**
- * Generates or fetches a single ultra-real frame for an individual shot.
+ * Generates a single custom ultra-real AI frame for an individual shot.
  */
 export async function fetchSceneVisualBlobUrl(params: {
   visualPrompt: string;
@@ -896,28 +1021,29 @@ export async function fetchSceneVisualBlobUrl(params: {
 }): Promise<string | null> {
   if (params.cinemaStyle === "motion-minimal") return null;
 
-  const aiBlob = await generateFluxImageBlob({
-    prompt: `${translateTopicWords(params.visualPrompt) || params.visualPrompt}, ${buildStyleSuffix(params.cinemaStyle)}`,
-    width: params.width >= params.height ? 768 : 512,
-    height: params.height > params.width ? 896 : 512,
+  const w = params.width >= params.height ? 768 : 512;
+  const h = params.height > params.width ? 896 : 512;
+  const prompt = `${translateTopicWords(params.visualPrompt) || params.visualPrompt}, ${buildStyleSuffix(params.cinemaStyle)}`;
+
+  const models = await fetchActiveHordeModels(params.cinemaStyle);
+  const hordeBlob = await generateHordeSceneImageBlob({
+    prompt,
+    width: w,
+    height: h,
+    models: models.slice(0, 4),
+    timeoutMs: 45000,
+  });
+  if (hordeBlob) return URL.createObjectURL(hordeBlob);
+
+  const fluxBlob = await callSingleFluxSpace({
+    base: FLUX_SPACES[(params.seed ?? 0) % FLUX_SPACES.length],
+    prompt,
+    w,
+    h,
     seed: params.seed ?? Math.floor(Math.random() * 99999),
-    mirrorIndex: params.seed ?? 0,
     timeoutMs: 22000,
   });
-  if (aiBlob) return URL.createObjectURL(aiBlob);
-
-  const keywords = extractKeywords(params.visualPrompt);
-  const queries = [keywords.slice(-2).join(" "), keywords[0] || "neon city"].filter(Boolean);
-
-  for (const q of queries) {
-    const commonsUrls = await queryCommonsCleanPhotoUrls(q);
-    const urls = commonsUrls.length > 0 ? commonsUrls : await queryWikipediaCleanPhotoUrls(q);
-    if (urls.length > 0) {
-      const pick = urls[Math.abs(params.seed ?? 0) % urls.length];
-      const blobUrl = await downloadCorsImageBlobUrl(pick);
-      if (blobUrl) return blobUrl;
-    }
-  }
+  if (fluxBlob) return URL.createObjectURL(fluxBlob);
 
   const artBlob = await renderProceduralArtworkBlob({
     prompt: params.visualPrompt,
@@ -930,7 +1056,7 @@ export async function fetchSceneVisualBlobUrl(params: {
 }
 
 /**
- * Generates ultra-detailed AI artwork via FLUX.1-schnell -> AI Horde -> clean Wikimedia HD photo fallback.
+ * Generates ultra-detailed AI artwork via live AI Horde GPUs & FLUX.1-schnell.
  */
 export async function generateFreeStudioImageBlob(params: {
   prompt: string;
@@ -941,86 +1067,31 @@ export async function generateFreeStudioImageBlob(params: {
   const translatedPrompt = translateTopicWords(cleanTopicLabel(params.prompt)) || params.prompt;
   const fullPrompt = `${translatedPrompt}, ultra realistic 8k detailed artwork, dramatic lighting, razor sharp, zero text`;
 
-  for (let m = 0; m < FLUX_SPACES.length; m++) {
-    const fluxBlob = await generateFluxImageBlob({
-      prompt: fullPrompt,
-      width: params.width >= params.height ? (params.width === params.height ? 768 : 896) : 512,
-      height: params.height > params.width ? 896 : params.height === params.width ? 768 : 512,
-      seed: params.seed ?? Math.floor(Math.random() * 999999),
-      mirrorIndex: m,
-      timeoutMs: 22000,
-    });
-    if (fluxBlob) return fluxBlob;
-  }
+  const w = params.width >= params.height ? (params.width === params.height ? 640 : 768) : 512;
+  const h = params.height > params.width ? 896 : params.height === params.width ? 640 : 512;
 
-  const w = align64(params.width >= params.height ? 512 : 512);
-  const h = align64(params.height > params.width ? 768 : 512);
-  try {
-    const submitRes = await fetch("https://aihorde.net/api/v2/generate/async", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: "0000000000",
-        "Client-Agent": "DarkshanuAI:2.0:https://darkshanu.github.io",
-      },
-      body: JSON.stringify({
-        prompt: fullPrompt,
-        nsfw: false,
-        censor_nsfw: true,
-        r2: true,
-        params: { width: w, height: h, steps: 20, n: 1 },
-        models: [
-          "ICBINP - I Can't Believe It's Not Photography",
-          "Deliberate",
-          "stable_diffusion",
-        ],
-      }),
-    });
-    if (submitRes.ok) {
-      const submitted = (await submitRes.json()) as { id?: string };
-      if (submitted.id) {
-        const deadline = Date.now() + 18000;
-        while (Date.now() < deadline) {
-          await new Promise((r) => window.setTimeout(r, 2200));
-          const checkRes = await fetch(`https://aihorde.net/api/v2/generate/check/${submitted.id}`);
-          if (!checkRes.ok) break;
-          const check = (await checkRes.json()) as { done?: boolean; wait_time?: number; faulted?: boolean };
-          if (check.faulted || (!check.done && typeof check.wait_time === "number" && check.wait_time > 35)) break;
-          if (check.done) {
-            const statusRes = await fetch(`https://aihorde.net/api/v2/generate/status/${submitted.id}`);
-            if (statusRes.ok) {
-              const status = (await statusRes.json()) as { generations?: Array<{ img?: string }> };
-              const imgUrl = status.generations?.[0]?.img;
-              if (imgUrl) {
-                const fileRes = await fetch(imgUrl);
-                if (fileRes.ok) {
-                  const blob = await fileRes.blob();
-                  if (blob.size > 1024) return blob;
-                }
-              }
-            }
-            break;
-          }
-        }
-      }
-    }
-  } catch {
-    // Fall through cleanly
-  }
+  const models = await fetchActiveHordeModels("seedance-photoreal");
+  const hordePromise = generateHordeSceneImageBlob({
+    prompt: fullPrompt,
+    width: w,
+    height: h,
+    models: models.slice(0, 4),
+    timeoutMs: 45000,
+  });
+  const fluxPromise = callSingleFluxSpace({
+    base: FLUX_SPACES[(params.seed ?? 0) % FLUX_SPACES.length],
+    prompt: fullPrompt,
+    w,
+    h,
+    seed: params.seed ?? Math.floor(Math.random() * 999999),
+    timeoutMs: 22000,
+  });
 
-  const keywords = extractKeywords(cleanTopicLabel(params.prompt));
-  const urls = await queryCommonsCleanPhotoUrls(keywords.slice(0, 3).join(" "));
-  if (urls.length > 0) {
-    try {
-      const imgRes = await fetch(urls[0]);
-      if (imgRes.ok) {
-        const b = await imgRes.blob();
-        if (b.type.startsWith("image/") && b.size > 2048) return b;
-      }
-    } catch {
-      // Fall through to procedural
-    }
-  }
+  const winner = await Promise.race([
+    fluxPromise.then((b) => (b ? b : hordePromise)),
+    hordePromise.then((b) => (b ? b : fluxPromise)),
+  ]);
+  if (winner) return winner;
 
   return renderProceduralArtworkBlob({
     prompt: params.prompt,
