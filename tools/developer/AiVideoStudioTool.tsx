@@ -108,11 +108,16 @@ export default function AiVideoStudioTool() {
       for (let i = 0; i < scenes.length; i++) {
         const s = scenes[i];
         if (t <= acc + s.durationSec || i === scenes.length - 1) {
-          return { scene: s, sceneIndex: i, localTime: Math.max(0, t - acc) };
+          return {
+            scene: s,
+            prevScene: i > 0 ? scenes[i - 1] : null,
+            sceneIndex: i,
+            localTime: Math.max(0, t - acc),
+          };
         }
         acc += s.durationSec;
       }
-      return { scene: scenes[0], sceneIndex: 0, localTime: 0 };
+      return { scene: scenes[0], prevScene: null, sceneIndex: 0, localTime: 0 };
     },
     [scenes]
   );
@@ -198,12 +203,13 @@ export default function AiVideoStudioTool() {
     if (!ctx) return;
 
     const renderAt = (timeNow: number) => {
-      const { scene, sceneIndex, localTime } = resolveSceneAtTime(timeNow);
+      const { scene, prevScene, sceneIndex, localTime } = resolveSceneAtTime(timeNow);
       drawSceneFrame({
         ctx,
         w: dims.w,
         h: dims.h,
         scene,
+        prevScene,
         scenes,
         sceneIndex,
         localTime,
@@ -243,12 +249,13 @@ export default function AiVideoStudioTool() {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const { scene, sceneIndex, localTime } = resolveSceneAtTime(currentTime);
+    const { scene, prevScene, sceneIndex, localTime } = resolveSceneAtTime(currentTime);
     drawSceneFrame({
       ctx,
       w: dims.w,
       h: dims.h,
       scene,
+      prevScene,
       scenes,
       sceneIndex,
       localTime,
@@ -312,7 +319,7 @@ export default function AiVideoStudioTool() {
       setCurrentTime(0);
       setIsPlaying(true);
 
-      setAgentStatus("Step 2/2: Rendering ultra-real scenes & neural AI voiceover...");
+      setAgentStatus("Step 2/2: Rendering ultra-real scenes & neural AI voiceover (taking ~35-55s)...");
 
       const [visualScenes, voicedScenes] = await Promise.all([
         activeStyle === "motion-minimal"
@@ -323,8 +330,9 @@ export default function AiVideoStudioTool() {
               cinemaStyle: activeStyle,
               width: targetDims.w,
               height: targetDims.h,
+              onProgress: (msg) => setAgentStatus(msg),
             }),
-        enrichScenesWithVoiceover(draftedScenes, activePrompt),
+        enrichScenesWithVoiceover(draftedScenes, activePrompt, (msg) => setAgentStatus(msg)),
       ]);
 
       const mergedScenes = visualScenes.map((sc, idx) => ({
@@ -478,12 +486,13 @@ export default function AiVideoStudioTool() {
         const t = f / fps;
         timeCursorRef.current = t;
         setCurrentTime(t);
-        const { scene, sceneIndex, localTime } = resolveSceneAtTime(t);
+        const { scene, prevScene, sceneIndex, localTime } = resolveSceneAtTime(t);
         drawSceneFrame({
           ctx,
           w: dims.w,
           h: dims.h,
           scene,
+          prevScene,
           scenes,
           sceneIndex,
           localTime,
