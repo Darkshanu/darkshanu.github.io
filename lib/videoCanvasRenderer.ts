@@ -153,6 +153,43 @@ function drawBackdrop(
   }
 }
 
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  img: HTMLImageElement,
+  scale: number,
+  tx: number,
+  ty: number,
+  alpha = 1
+) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(w / 2 + tx, h / 2 + ty);
+  ctx.scale(scale, scale);
+  ctx.translate(-w / 2, -h / 2);
+
+  const ratio = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * ratio;
+  const dh = img.naturalHeight * ratio;
+  try {
+    if ("filter" in ctx) {
+      ctx.filter = "contrast(1.16) saturate(1.26) brightness(0.98)";
+    }
+  } catch {
+    // Ignore if filter unsupported
+  }
+  ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  try {
+    if ("filter" in ctx) {
+      ctx.filter = "none";
+    }
+  } catch {
+    // Ignore
+  }
+  ctx.restore();
+}
+
 function drawAtmosphericEffects(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -161,46 +198,62 @@ function drawAtmosphericEffects(
   globalTime: number,
   progress: number
 ) {
-  // Anamorphic sweeping rim flare in screen blend mode
+  // Dual split-tone edge rim halation + sweeping optical flare
   ctx.save();
   ctx.globalCompositeOperation = "screen";
-  const sweepX = w * (0.15 + progress * 0.72);
-  const sweepY = h * (0.28 + 0.08 * Math.sin(globalTime * 1.4));
-  const flare = ctx.createRadialGradient(sweepX, sweepY, 6, sweepX, sweepY, Math.max(w, h) * 0.55);
-  flare.addColorStop(0, scene.accentColor + "40");
-  flare.addColorStop(0.35, scene.primaryColor + "24");
+
+  const leftRim = ctx.createRadialGradient(0, h * 0.35, 10, 0, h * 0.35, w * 0.6);
+  leftRim.addColorStop(0, scene.primaryColor + "44");
+  leftRim.addColorStop(1, "transparent");
+  ctx.fillStyle = leftRim;
+  ctx.fillRect(0, 0, w, h);
+
+  const rightRim = ctx.createRadialGradient(w, h * 0.55, 10, w, h * 0.55, w * 0.6);
+  rightRim.addColorStop(0, scene.accentColor + "3c");
+  rightRim.addColorStop(1, "transparent");
+  ctx.fillStyle = rightRim;
+  ctx.fillRect(0, 0, w, h);
+
+  const sweepX = w * (0.1 + progress * 0.8);
+  const sweepY = h * (0.24 + 0.06 * Math.sin(globalTime * 1.6));
+  const flare = ctx.createRadialGradient(sweepX, sweepY, 6, sweepX, sweepY, Math.max(w, h) * 0.48);
+  flare.addColorStop(0, scene.accentColor + "45");
+  flare.addColorStop(0.35, scene.primaryColor + "20");
   flare.addColorStop(1, "transparent");
   ctx.fillStyle = flare;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle horizontal anamorphic streak
-  const streakGrad = ctx.createLinearGradient(0, sweepY, w, sweepY);
-  streakGrad.addColorStop(0, "transparent");
-  streakGrad.addColorStop(0.5, scene.accentColor + "33");
-  streakGrad.addColorStop(1, "transparent");
-  ctx.fillStyle = streakGrad;
-  ctx.fillRect(0, sweepY - 1.5, w, 3);
-  ctx.restore();
+  // High-speed kinetic streaks (cyberpunk rain / velocity feel)
+  ctx.strokeStyle = scene.accentColor;
+  for (let i = 0; i < 16; i++) {
+    const sx = ((i * 73 + globalTime * (120 + (i % 4) * 55)) % (w + 140)) - 70;
+    const sy = ((i * 119 + globalTime * (210 + (i % 3) * 80)) % (h + 140)) - 70;
+    const len = 18 + (i % 4) * 14;
+    ctx.globalAlpha = 0.12 + (i % 3) * 0.06;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - len * 0.45, sy + len);
+    ctx.stroke();
+  }
 
-  // Dynamic foreground motion sparks / bokeh orbs
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  for (let p = 0; p < 18; p++) {
-    const px = ((p * 89 + globalTime * (28 + (p % 5) * 14)) % (w + 60)) - 30;
-    const py = h - ((p * 127 + globalTime * (36 + (p % 4) * 16)) % (h + 60)) + 30;
-    const rad = 1.4 + (p % 3) * 1.25;
+  // Glowing ember particles
+  for (let p = 0; p < 16; p++) {
+    const px = ((p * 89 + globalTime * (34 + (p % 5) * 16)) % (w + 60)) - 30;
+    const py = h - ((p * 127 + globalTime * (46 + (p % 4) * 18)) % (h + 60)) + 30;
+    const rad = 1.4 + (p % 3) * 1.3;
     ctx.fillStyle = p % 2 === 0 ? scene.accentColor : "#fde68a";
-    ctx.globalAlpha = 0.28 + 0.2 * Math.sin(globalTime * 3.1 + p);
+    ctx.globalAlpha = 0.34 + 0.2 * Math.sin(globalTime * 3.5 + p);
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
-  // Sleek top & bottom letterbox cinema framing
+  // Cinema framing bars
   ctx.save();
-  const barH = Math.round(h * 0.042);
-  ctx.fillStyle = "rgba(2, 4, 10, 0.72)";
+  const barH = Math.round(h * 0.04);
+  ctx.fillStyle = "rgba(2, 4, 10, 0.78)";
   ctx.fillRect(0, 0, w, barH);
   ctx.fillRect(0, h - barH, w, barH);
   ctx.restore();
@@ -214,26 +267,26 @@ function drawEqualizer(
   globalTime: number,
   bpm: number
 ) {
-  const barCount = 22;
+  const barCount = 24;
   const beatSpeed = (bpm / 60) * Math.PI;
-  const totalWidth = Math.min(w * 0.56, 280);
+  const totalWidth = Math.min(w * 0.58, 300);
   const startX = (w - totalWidth) / 2;
-  const baseY = w > h ? h * 0.71 : h * 0.73;
+  const baseY = w > h ? h * 0.7 : h * 0.72;
   const step = totalWidth / barCount;
 
   ctx.save();
   for (let i = 0; i < barCount; i++) {
-    const wave = 0.28 + 0.72 * Math.abs(Math.sin(globalTime * beatSpeed + i * 0.5));
-    const barH = 4 + wave * (w > h ? 15 : 22);
+    const wave = 0.26 + 0.74 * Math.abs(Math.sin(globalTime * beatSpeed + i * 0.52));
+    const barH = 4 + wave * (w > h ? 16 : 24);
     ctx.fillStyle = i % 2 === 0 ? scene.accentColor : scene.primaryColor;
-    ctx.globalAlpha = 0.85;
-    drawRoundedRect(ctx, startX + i * step, baseY - barH / 2, Math.max(3, step * 0.56), barH, 3);
+    ctx.globalAlpha = 0.88;
+    drawRoundedRect(ctx, startX + i * step, baseY - barH / 2, Math.max(3, step * 0.58), barH, 3);
     ctx.fill();
   }
   ctx.restore();
 }
 
-function drawKaraokeCaptions(
+function drawViralPopCaptions(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
@@ -244,53 +297,54 @@ function drawKaraokeCaptions(
   if (words.length === 0) return;
 
   const activeWordIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
-  const windowSize = 5;
+  const windowSize = 4;
   const chunkIdx = Math.floor(activeWordIdx / windowSize);
   const chunkWords = words.slice(chunkIdx * windowSize, (chunkIdx + 1) * windowSize);
 
-  const fontSize = Math.round(Math.min(w, h) * 0.043);
+  const fontSize = Math.round(Math.min(w, h) * (w > h ? 0.056 : 0.05));
   ctx.save();
-  ctx.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
+  ctx.font = `900 ${fontSize}px Inter, system-ui, sans-serif`;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
+  ctx.lineJoin = "round";
 
-  const spaceW = ctx.measureText(" ").width;
+  const spaceW = ctx.measureText(" ").width * 1.15;
   const widths = chunkWords.map((word) => ctx.measureText(word).width);
   const totalW =
     widths.reduce((sum, cur) => sum + cur, 0) + spaceW * Math.max(0, chunkWords.length - 1);
 
-  const boxPadX = 18;
-  const boxPadY = w > h ? 9 : 11;
-  const boxW = Math.min(w * 0.9, totalW + boxPadX * 2);
-  const boxH = fontSize + boxPadY * 2;
-  const boxX = (w - boxW) / 2;
-  const boxY = (w > h ? h * 0.84 : h * 0.83) - boxH / 2;
-
-  ctx.fillStyle = "rgba(2, 6, 20, 0.84)";
-  drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 14);
-  ctx.fill();
-  ctx.strokeStyle = scene.accentColor + "66";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  let cursorX = boxX + (boxW - Math.min(totalW, boxW - boxPadX * 2)) / 2;
-  const scaleFactor = totalW > boxW - boxPadX * 2 ? (boxW - boxPadX * 2) / totalW : 1;
+  const maxLineW = w * 0.88;
+  const scaleFactor = totalW > maxLineW ? maxLineW / totalW : 1;
+  let cursorX = (w - Math.min(totalW, maxLineW)) / 2;
+  const centerY = w > h ? h * 0.84 : h * 0.83;
 
   chunkWords.forEach((word, idx) => {
     const globalWordIdx = chunkIdx * windowSize + idx;
     const isActive = globalWordIdx === activeWordIdx;
     const drawW = widths[idx] * scaleFactor;
+    const wordScale = isActive ? 1.1 : 1;
+
+    ctx.save();
+    ctx.translate(cursorX + drawW / 2, centerY);
+    ctx.scale(wordScale, wordScale);
+
+    ctx.lineWidth = Math.max(4, fontSize * 0.22);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.94)";
+    ctx.strokeText(word, -drawW / 2, 0, drawW);
 
     if (isActive) {
+      ctx.shadowColor = scene.accentColor;
+      ctx.shadowBlur = 18;
       ctx.fillStyle = scene.accentColor;
-      drawRoundedRect(ctx, cursorX - 5, boxY + 5, drawW + 10, boxH - 10, 8);
-      ctx.fill();
-      ctx.fillStyle = "#020617";
     } else {
-      ctx.fillStyle = globalWordIdx < activeWordIdx ? "#ffffff" : "rgba(255,255,255,0.72)";
+      ctx.shadowColor = "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = globalWordIdx < activeWordIdx ? "#ffffff" : "rgba(255,255,255,0.86)";
     }
 
-    ctx.fillText(word, cursorX, boxY + boxH / 2, drawW);
+    ctx.fillText(word, -drawW / 2, 0, drawW);
+    ctx.restore();
+
     cursorX += drawW + spaceW * scaleFactor;
   });
 
@@ -335,6 +389,7 @@ export function drawSceneFrame(params: {
   w: number;
   h: number;
   scene: VideoScene;
+  prevScene?: VideoScene | null;
   scenes: VideoScene[];
   sceneIndex: number;
   localTime: number;
@@ -342,92 +397,95 @@ export function drawSceneFrame(params: {
   bpm: number;
   imgCache: Map<string, HTMLImageElement>;
 }) {
-  const { ctx, w, h, scene, scenes, sceneIndex, localTime, globalTime, bpm, imgCache } = params;
+  const {
+    ctx,
+    w,
+    h,
+    scene,
+    prevScene,
+    scenes,
+    sceneIndex,
+    localTime,
+    globalTime,
+    bpm,
+    imgCache,
+  } = params;
   const progress = Math.min(1, Math.max(0, localTime / Math.max(0.2, scene.durationSec)));
   const easeOut = 1 - Math.pow(1 - progress, 3);
   const beatPhase = (globalTime * (bpm / 60)) % 1;
-  const beatPulse = Math.pow(1 - beatPhase, 3) * 0.015;
+  const beatPulse = Math.pow(1 - beatPhase, 3) * 0.028;
 
   drawBackdrop(ctx, w, h, scene, globalTime);
 
-  // Camera transform & filmic image frame (wide open center hero view)
-  ctx.save();
-  let scale = 1.03 + beatPulse;
-  let tx = Math.sin(globalTime * 1.4) * 2.5;
-  let ty = Math.cos(globalTime * 1.1) * 2;
-  if (scene.camera === "zoom-in") scale += easeOut * 0.14;
-  else if (scene.camera === "zoom-out") scale += 0.15 - easeOut * 0.14;
-  else if (scene.camera === "pan-left") {
-    scale += 0.08;
-    tx += (0.5 - easeOut) * w * 0.07;
-  } else if (scene.camera === "pan-right") {
-    scale += 0.08;
-    tx += (easeOut - 0.5) * w * 0.07;
-  } else if (scene.camera === "shake-impact" && localTime < 0.42) {
-    const decay = 1 - localTime / 0.42;
-    tx += Math.sin(localTime * 72) * 12 * decay;
-    ty += Math.cos(localTime * 60) * 8 * decay;
-    scale += decay * 0.07;
+  // Whip-zoom entrance factor on first 0.36s of scene cut
+  const cutWindow = 0.36;
+  const inTransition = localTime < cutWindow && Boolean(prevScene);
+  const tNorm = inTransition ? Math.min(1, localTime / cutWindow) : 1;
+  const whipEase = 1 - Math.pow(1 - tNorm, 3);
+
+  // Outgoing previous frame zoom-out crossfade
+  if (inTransition && prevScene?.imageUrl) {
+    const prevImg = imgCache.get(prevScene.imageUrl);
+    if (prevImg && prevImg.complete && prevImg.naturalWidth > 0) {
+      drawCoverImage(ctx, w, h, prevImg, 1.12 + whipEase * 0.26, 0, 0, 1 - whipEase);
+    }
   }
 
-  ctx.translate(w / 2 + tx, h / 2 + ty);
-  ctx.scale(scale, scale);
-  ctx.translate(-w / 2, -h / 2);
+  // Incoming active scene camera transform
+  let scale = 1.04 + beatPulse + (inTransition ? (1 - whipEase) * 0.18 : 0);
+  let tx = Math.sin(globalTime * 1.5) * 3;
+  let ty = Math.cos(globalTime * 1.2) * 2.5;
+  if (scene.camera === "zoom-in") scale += easeOut * 0.15;
+  else if (scene.camera === "zoom-out") scale += 0.16 - easeOut * 0.14;
+  else if (scene.camera === "pan-left") {
+    scale += 0.09;
+    tx += (0.5 - easeOut) * w * 0.08;
+  } else if (scene.camera === "pan-right") {
+    scale += 0.09;
+    tx += (easeOut - 0.5) * w * 0.08;
+  } else if (scene.camera === "shake-impact" && localTime < 0.45) {
+    const decay = 1 - localTime / 0.45;
+    tx += Math.sin(localTime * 76) * 14 * decay;
+    ty += Math.cos(localTime * 64) * 9 * decay;
+    scale += decay * 0.08;
+  }
 
   if (scene.imageUrl) {
     const img = imgCache.get(scene.imageUrl);
     if (img && img.complete && img.naturalWidth > 0) {
-      const ratio = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-      const dw = img.naturalWidth * ratio;
-      const dh = img.naturalHeight * ratio;
-      try {
-        if ("filter" in ctx) {
-          ctx.filter = "contrast(1.12) saturate(1.22) brightness(0.97)";
-        }
-      } catch {
-        // Ignore if filter unsupported
-      }
-      ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
-      try {
-        if ("filter" in ctx) {
-          ctx.filter = "none";
-        }
-      } catch {
-        // Ignore
-      }
+      drawCoverImage(ctx, w, h, img, scale, tx, ty, inTransition ? Math.min(1, tNorm * 1.25) : 1);
     }
   }
-  ctx.restore();
 
-  // Radial vignette keeping center bright & crisp while framing lower third cleanly
+  // Radial vignette keeping center hero bright & clear
   const vignette = ctx.createRadialGradient(
     w * 0.5,
     h * 0.36,
-    Math.min(w, h) * 0.22,
+    Math.min(w, h) * 0.24,
     w * 0.5,
     h * 0.45,
-    Math.max(w, h) * 0.78
+    Math.max(w, h) * 0.8
   );
-  vignette.addColorStop(0, "rgba(2, 6, 20, 0.02)");
-  vignette.addColorStop(0.65, "rgba(2, 6, 20, 0.34)");
-  vignette.addColorStop(1, "rgba(2, 4, 14, 0.76)");
+  vignette.addColorStop(0, "rgba(2, 6, 20, 0)");
+  vignette.addColorStop(0.65, "rgba(2, 6, 20, 0.32)");
+  vignette.addColorStop(1, "rgba(2, 4, 14, 0.78)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, w, h);
 
   // Lower-third gradient anchor for crisp typography contrast
-  const lowerScrim = ctx.createLinearGradient(0, h * 0.48, 0, h);
+  const lowerScrim = ctx.createLinearGradient(0, h * 0.5, 0, h);
   lowerScrim.addColorStop(0, "rgba(2, 6, 20, 0)");
-  lowerScrim.addColorStop(0.35, "rgba(2, 6, 20, 0.52)");
-  lowerScrim.addColorStop(1, "rgba(2, 4, 12, 0.88)");
+  lowerScrim.addColorStop(0.38, "rgba(2, 6, 20, 0.54)");
+  lowerScrim.addColorStop(1, "rgba(2, 4, 12, 0.9)");
   ctx.fillStyle = lowerScrim;
-  ctx.fillRect(0, h * 0.48, w, h * 0.52);
+  ctx.fillRect(0, h * 0.5, w, h * 0.5);
 
   drawAtmosphericEffects(ctx, w, h, scene, globalTime, progress);
 
-  // Upper Frosted Scene Pill (keeps center visual clear)
+  // Upper Frosted Scene Pill (uncluttered center showcase)
   const isLandscape = w > h;
-  const textFade = Math.min(1, localTime / 0.28);
-  const ySlide = (1 - Math.min(1, Math.pow(localTime / 0.36, 0.6))) * (isLandscape ? 16 : 24);
+  const textFade = Math.min(1, localTime / 0.24);
+  const ySlide = (1 - Math.min(1, Math.pow(localTime / 0.34, 0.6))) * (isLandscape ? 16 : 24);
 
   ctx.save();
   ctx.globalAlpha = textFade;
@@ -438,7 +496,7 @@ export function drawSceneFrame(params: {
   const badgeH = badgeFontSize + 14;
   const badgeY = h * (isLandscape ? 0.11 : 0.09) + ySlide * 0.4;
 
-  ctx.fillStyle = "rgba(2, 6, 23, 0.68)";
+  ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
   drawRoundedRect(ctx, (w - badgeW) / 2, badgeY, badgeW, badgeH, 999);
   ctx.fill();
   ctx.strokeStyle = scene.accentColor + "cc";
@@ -450,41 +508,46 @@ export function drawSceneFrame(params: {
   ctx.fillStyle = scene.accentColor;
   ctx.fillText(badgeText, w / 2, badgeY + badgeH / 2);
 
-  // Editorial Lower-Third Kinetic Headline
+  // Editorial Lower-Third Kinetic Headline with crisp outline + neon glow
   const titleSize = Math.round(
-    isLandscape ? Math.min(w * 0.048, h * 0.082) : Math.min(w * 0.072, h * 0.058)
+    isLandscape ? Math.min(w * 0.05, h * 0.086) : Math.min(w * 0.076, h * 0.062)
   );
   ctx.font = `900 ${titleSize}px Inter, system-ui, sans-serif`;
+  ctx.lineJoin = "round";
   const lines = wrapTextLines(ctx, scene.headline || "MOTION STUDIO", w * 0.86, 2);
   const lineHeight = titleSize * 1.12;
-  const startY = h * (isLandscape ? 0.56 : 0.61) + ySlide - ((lines.length - 1) * lineHeight) / 2;
+  const startY = h * (isLandscape ? 0.56 : 0.6) + ySlide - ((lines.length - 1) * lineHeight) / 2;
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = "#ffffff";
   lines.forEach((line, idx) => {
-    ctx.fillText(line, w / 2, startY + idx * lineHeight);
+    const ly = startY + idx * lineHeight;
+    ctx.lineWidth = Math.max(4, titleSize * 0.16);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.9)";
+    ctx.strokeText(line, w / 2, ly);
+    ctx.shadowColor = scene.accentColor + "aa";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(line, w / 2, ly);
   });
 
-  // Glowing accent underline bar
-  const barW = Math.min(w * 0.24, 96);
+  // Glowing accent bar
+  const barW = Math.min(w * 0.26, 108);
   const underlineY = startY + (lines.length - 0.5) * lineHeight + 8;
   ctx.shadowColor = scene.accentColor;
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = 14;
   ctx.fillStyle = scene.accentColor;
   drawRoundedRect(ctx, (w - barW) / 2, underlineY, barW, 4, 2);
   ctx.fill();
   ctx.restore();
 
   drawEqualizer(ctx, w, h, scene, globalTime, bpm);
-  drawKaraokeCaptions(ctx, w, h, scene, progress);
+  drawViralPopCaptions(ctx, w, h, scene, progress);
   drawStoryProgressBars(ctx, w, scenes, sceneIndex, progress, scene.accentColor);
 
-  // Crisp flash cut on scene entry
-  if (localTime < 0.14) {
+  // Beat-drop cut flash on entry
+  if (localTime < 0.15) {
     ctx.save();
     ctx.fillStyle = "#ffffff";
-    ctx.globalAlpha = (1 - localTime / 0.14) * 0.16;
+    ctx.globalAlpha = (1 - localTime / 0.15) * 0.24;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
