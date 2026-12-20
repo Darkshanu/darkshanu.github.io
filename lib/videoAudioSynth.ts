@@ -36,224 +36,374 @@ async function decodeSceneVoiceBuffers(
       try {
         const res = await fetch(scene.voiceUrl);
         if (!res.ok) return;
-        const raw = await res.arrayBuffer();
-        const decoded = await audioCtx.decodeAudioData(raw.slice(0));
+        const arr = await res.arrayBuffer();
+        if (arr.byteLength < 100) return;
+        const decoded = await audioCtx.decodeAudioData(arr.slice(0));
         map.set(scene.id, decoded);
       } catch {
-        // Ignore un-decodable audio clip
+        // Ignore broken voice clip gracefully
       }
     })
   );
   return map;
 }
 
-/**
- * Studio audio engine: mixes AI voiceover clips (with auto-ducking & tempo fit)
- * + warm filtered cinematic music & transition whooshes for both live preview and WebM export.
- */
+function createNoiseBuffer(audioCtx: AudioContext, durationSec = 0.5): AudioBuffer {
+  const sampleRate = audioCtx.sampleRate;
+  const length = Math.max(1, Math.floor(sampleRate * durationSec));
+  const buffer = audioCtx.createBuffer(1, length, sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+function scheduleCutImpact(
+  audioCtx: AudioContext,
+  destNode: AudioNode,
+  noiseBuffer: AudioBuffer,
+  when: number
+) {
+  if (when < audioCtx.currentTime - 0.05) return;
+  const t = Math.max(audioCtx.currentTime + 0.005, when);
+
+  // Cinematic sub-bass drop impact
+  const subOsc = audioCtx.createOscillator();
+  const subGain = audioCtx.createGain();
+  subOsc.type = "sine";
+  subOsc.frequency.setValueAtTime(98, t);
+  subOsc.frequency.exponentialRampToValueAtTime(32, t + 0.42);
+  subGain.gain.setValueAtTime(0.001, t);
+  subGain.gain.linearRampToValueAtTime(0.42, t + 0.015);
+  subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+  subOsc.connect(subGain);
+  subGain.connect(destNode);
+  subOsc.start(t);
+  subOsc.stop(t + 0.48);
+
+  // Filtered whip whoosh burst across scene transition
+  const noiseSrc = audioCtx.createBufferSource();
+  noiseSrc.buffer = noiseBuffer;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.value = 1.6;
+  bp.frequency.setValueAtTime(650, t);
+  bp.frequency.exponentialRampToValueAtTime(3400, t + 0.11);
+  bp.frequency.exponentialRampToValueAtTime(480, t + 0.28);
+
+  const nGain = audioCtx.createGain();
+  nGain.gain.setValueAtTime(0.001, t);
+  nGain.gain.linearRampToValueAtTime(0.26, t + 0.06);
+  nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+  noiseSrc.connect(bp);
+  bp.connect(nGain);
+  nGain.connect(destNode);
+  noiseSrc.start(t);
+  noiseSrc.stop(t + 0.32);
+}
+
 export async function startAudioMixPlayback(
   options: AudioMixOptions
 ): Promise<SynthController | null> {
-  if (typeof AudioContext === "undefined") return null;
+  if (typeof window === "undefined") return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
 
-  const audioCtx = new AudioContext();
+  const {
+    bpm,
+    mood,
+    scenes = [],
+    enableMusic = true,
+    enableVoiceover = true,
+    routeToSpeakers = true,
+    routeToStream = false,
+    loop = true,
+    startOffsetSec = 0,
+  } = options;
+
+  const audioCtx = new AudioCtx();
   if (audioCtx.state === "suspended") {
     try {
       await audioCtx.resume();
     } catch {
-      // Autoplay restriction may keep suspended until explicit user interaction
+      // Ignore autoplay lock if triggered off-gesture
     }
   }
 
-  const dest = options.routeToStream !== false ? audioCtx.createMediaStreamDestination() : null;
-  const master = audioCtx.createDynamicsCompressor();
-  master.threshold.setValueAtTime(-14, audioCtx.currentTime);
-  master.knee.setValueAtTime(16, audioCtx.currentTime);
-  master.ratio.setValueAtTime(4, audioCtx.currentTime);
-  master.attack.setValueAtTime(0.004, audioCtx.currentTime);
-  master.release.setValueAtTime(0.18, audioCtx.currentTime);
+  // Master Dynamics Compressor for punchy, distortion-free trailer loudness
+  const masterCompressor = audioCtx.createDynamicsCompressor();
+  masterCompressor.threshold.value = -14;
+  masterCompressor.knee.value = 12;
+  masterCompressor.ratio.value = 4;
+  masterCompressor.attack.value = 0.008;
+  masterCompressor.release.value = 0.18;
 
-  if (dest) master.connect(dest);
-  if (options.routeToSpeakers) master.connect(audioCtx.destination);
+  const masterOut = audioCtx.createGain();
+  masterOut.gain.value = 0.96;
+  masterCompressor.connect(masterOut);
 
   const musicBus = audioCtx.createGain();
-  musicBus.gain.value = options.enableMusic !== false ? 0.85 : 0;
-  musicBus.connect(master);
+  musicBus.gain.value = 0.88;
+  musicBus.connect(masterCompressor);
+
+  const fxBus = audioCtx.createGain();
+  fxBus.gain.value = 0.72;
+  fxBus.connect(masterCompressor);
 
   const voiceBus = audioCtx.createGain();
   voiceBus.gain.value = 1.05;
-  voiceBus.connect(master);
+  voiceBus.connect(masterCompressor);
 
-  const scenes = options.scenes || [];
-  const enableVoice = options.enableVoiceover !== false && scenes.length > 0;
-  const voiceBuffers = enableVoice
-    ? await decodeSceneVoiceBuffers(audioCtx, scenes)
-    : new Map<string, AudioBuffer>();
-
-  const chords = MOOD_FREQUENCIES[options.mood];
-  const padOscs: OscillatorNode[] = [];
-  const activeVoiceSources: AudioBufferSourceNode[] = [];
-  const activeTimers: number[] = [];
-  let stopped = false;
-
-  // Warm low-pass ambient chord pad
-  if (options.enableMusic !== false) {
-    const padFilter = audioCtx.createBiquadFilter();
-    padFilter.type = "lowpass";
-    padFilter.frequency.value = 680;
-    const padGain = audioCtx.createGain();
-    padGain.gain.value = 0.055;
-    padFilter.connect(padGain);
-    padGain.connect(musicBus);
-
-    chords.slice(0, 3).forEach((freq) => {
-      const osc = audioCtx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.value = freq * 2;
-      osc.connect(padFilter);
-      osc.start();
-      padOscs.push(osc);
-    });
+  const streamDest = routeToStream ? audioCtx.createMediaStreamDestination() : null;
+  if (routeToSpeakers) {
+    masterOut.connect(audioCtx.destination);
+  }
+  if (streamDest) {
+    masterOut.connect(streamDest);
   }
 
+  const voiceBuffers =
+    enableVoiceover && scenes.length > 0
+      ? await decodeSceneVoiceBuffers(audioCtx, scenes)
+      : new Map<string, AudioBuffer>();
+
+  const noiseBuffer = createNoiseBuffer(audioCtx, 0.5);
+  const chord = MOOD_FREQUENCIES[mood] || MOOD_FREQUENCIES["cyber-neon"];
+  const safeBpm = Math.max(60, Math.min(180, bpm || 118));
+  const beatMs = Math.round((60 / safeBpm) * 1000);
+  const halfBeatSec = beatMs / 2000;
+
+  let stopped = false;
+  let beatTimer: number | null = null;
+  let loopTimer: number | null = null;
+  const activeVoiceSources = new Set<AudioBufferSourceNode>();
+  let padTimer: number | null = null;
+
+  const totalSceneDurationSec = Math.max(
+    4,
+    scenes.reduce((acc, s) => acc + Math.max(1.8, s.durationSec), 0)
+  );
+
+  // Schedule multi-layer groove: kick, snare/clap on 2&4, 16th hi-hat, sub-bass, and detuned pad
   let stepIndex = 0;
-  const triggerStep = () => {
-    if (stopped || options.enableMusic === false) return;
+
+  const triggerDrumGroove = () => {
+    if (stopped || !enableMusic || audioCtx.state === "closed") return;
     const now = audioCtx.currentTime;
 
-    // Punchy sub kick
+    // 1. Punchy Kick (155 -> 38 Hz) on every beat
     const kickOsc = audioCtx.createOscillator();
     const kickGain = audioCtx.createGain();
     kickOsc.type = "sine";
-    kickOsc.frequency.setValueAtTime(140, now);
-    kickOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-    kickGain.gain.setValueAtTime(0.24, now);
-    kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+    kickOsc.frequency.setValueAtTime(155, now);
+    kickOsc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    kickGain.gain.setValueAtTime(0.46, now);
+    kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
     kickOsc.connect(kickGain);
     kickGain.connect(musicBus);
     kickOsc.start(now);
-    kickOsc.stop(now + 0.18);
+    kickOsc.stop(now + 0.22);
 
-    // Filtered bass pulse
-    const bassFilter = audioCtx.createBiquadFilter();
-    bassFilter.type = "lowpass";
-    bassFilter.frequency.setValueAtTime(480, now);
+    // 2. Snare / Clap on beats 2 & 4 (stepIndex % 2 === 1)
+    if (stepIndex % 2 === 1) {
+      const snareNoise = audioCtx.createBufferSource();
+      snareNoise.buffer = noiseBuffer;
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 1450;
+      const sGain = audioCtx.createGain();
+      sGain.gain.setValueAtTime(0.24, now);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      snareNoise.connect(hp);
+      hp.connect(sGain);
+      sGain.connect(musicBus);
+      snareNoise.start(now);
+      snareNoise.stop(now + 0.15);
+
+      const snapOsc = audioCtx.createOscillator();
+      const snapGain = audioCtx.createGain();
+      snapOsc.type = "triangle";
+      snapOsc.frequency.setValueAtTime(215, now);
+      snapOsc.frequency.exponentialRampToValueAtTime(115, now + 0.08);
+      snapGain.gain.setValueAtTime(0.18, now);
+      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      snapOsc.connect(snapGain);
+      snapGain.connect(musicBus);
+      snapOsc.start(now);
+      snapOsc.stop(now + 0.1);
+    }
+
+    // 3. Crisp 8th / off-beat Hi-Hat ticks
+    for (let sub = 0; sub < 2; sub++) {
+      const hatTime = now + sub * halfBeatSec;
+      const hatSrc = audioCtx.createBufferSource();
+      hatSrc.buffer = noiseBuffer;
+      const hatFilter = audioCtx.createBiquadFilter();
+      hatFilter.type = "highpass";
+      hatFilter.frequency.value = 7600;
+      const hatGain = audioCtx.createGain();
+      hatGain.gain.setValueAtTime(sub === 0 ? 0.065 : 0.11, hatTime);
+      hatGain.gain.exponentialRampToValueAtTime(0.001, hatTime + 0.045);
+      hatSrc.connect(hatFilter);
+      hatFilter.connect(hatGain);
+      hatGain.connect(musicBus);
+      hatSrc.start(hatTime);
+      hatSrc.stop(hatTime + 0.055);
+    }
+
+    // 4. Rolling sub-bass pulse
+    const rootFreq = chord[stepIndex % chord.length] / 2;
     const bassOsc = audioCtx.createOscillator();
+    const bassFilter = audioCtx.createBiquadFilter();
     const bassGain = audioCtx.createGain();
     bassOsc.type = "sawtooth";
-    bassOsc.frequency.setValueAtTime(chords[stepIndex % chords.length] / 2, now);
-    bassGain.gain.setValueAtTime(0.08, now);
-    bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    bassOsc.frequency.setValueAtTime(rootFreq, now);
+    bassFilter.type = "lowpass";
+    bassFilter.frequency.setValueAtTime(340, now);
+    bassFilter.frequency.exponentialRampToValueAtTime(135, now + beatMs / 1250);
+    bassGain.gain.setValueAtTime(0.24, now);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, now + beatMs / 1050);
     bassOsc.connect(bassFilter);
     bassFilter.connect(bassGain);
     bassGain.connect(musicBus);
     bassOsc.start(now);
-    bassOsc.stop(now + 0.25);
+    bassOsc.stop(now + beatMs / 1000 + 0.02);
 
-    // Subtle crisp off-beat shimmer pulse
-    const hatOsc = audioCtx.createOscillator();
-    const hatGain = audioCtx.createGain();
-    const beatDur = 60 / Math.max(60, options.bpm);
-    const offTime = now + beatDur * 0.5;
-    hatOsc.type = "square";
-    hatOsc.frequency.setValueAtTime(6400, offTime);
-    hatGain.gain.setValueAtTime(0.012, offTime);
-    hatGain.gain.exponentialRampToValueAtTime(0.0005, offTime + 0.045);
-    hatOsc.connect(hatGain);
-    hatGain.connect(musicBus);
-    hatOsc.start(offTime);
-    hatOsc.stop(offTime + 0.05);
+    // 5. Wide atmospheric detuned synth stab every 2 beats
+    if (stepIndex % 2 === 0) {
+      const noteFreq = chord[(stepIndex / 2) % chord.length] * 2;
+      for (const detuneCents of [-9, 9]) {
+        const padOsc = audioCtx.createOscillator();
+        const padFilter = audioCtx.createBiquadFilter();
+        const padGain = audioCtx.createGain();
+        padOsc.type = "sawtooth";
+        padOsc.frequency.setValueAtTime(noteFreq, now);
+        padOsc.detune.value = detuneCents;
+        padFilter.type = "lowpass";
+        padFilter.frequency.setValueAtTime(1650, now);
+        padFilter.frequency.exponentialRampToValueAtTime(540, now + (beatMs * 1.8) / 1000);
+        padGain.gain.setValueAtTime(0.001, now);
+        padGain.gain.linearRampToValueAtTime(0.065, now + 0.04);
+        padGain.gain.exponentialRampToValueAtTime(0.001, now + (beatMs * 1.85) / 1000);
+        padOsc.connect(padFilter);
+        padFilter.connect(padGain);
+        padGain.connect(musicBus);
+        padOsc.start(now);
+        padOsc.stop(now + (beatMs * 1.9) / 1000);
+      }
+    }
 
-    stepIndex += 1;
+    stepIndex++;
   };
 
-  triggerStep();
-  const intervalMs = Math.round((60 / Math.max(60, options.bpm)) * 1000);
-  const beatTimer = window.setInterval(triggerStep, intervalMs);
-  activeTimers.push(beatTimer);
+  if (enableMusic) {
+    triggerDrumGroove();
+    beatTimer = window.setInterval(triggerDrumGroove, beatMs);
+  }
 
-  const scheduleVoiceCycle = (cycleOffsetSec: number) => {
-    if (stopped || voiceBuffers.size === 0 || scenes.length === 0) return;
+  // Schedule scene transition impacts & synchronized AI voiceover with active sidechain ducking
+  const scheduleTimelineCycle = (offsetSec: number) => {
+    if (stopped || audioCtx.state === "closed") return;
+    const baseTime = audioCtx.currentTime + 0.03;
+    let cursor = 0;
 
-    const baseCtxTime = audioCtx.currentTime + 0.06;
-    let sceneCursorSec = 0;
+    scenes.forEach((scene, idx) => {
+      const dur = Math.max(1.8, scene.durationSec);
+      const sceneStart = cursor;
+      const sceneEnd = cursor + dur;
+      cursor = sceneEnd;
 
-    scenes.forEach((scene) => {
-      const dur = Math.max(1, scene.durationSec);
-      const sceneStart = sceneCursorSec;
-      const sceneEnd = sceneCursorSec + dur;
-      sceneCursorSec = sceneEnd;
+      if (sceneEnd <= offsetSec) return;
 
-      if (sceneEnd <= cycleOffsetSec) return;
-
-      const buf = voiceBuffers.get(scene.id);
-      if (!buf) return;
-
-      const clipOffset = Math.max(0, cycleOffsetSec - sceneStart);
-      if (clipOffset >= buf.duration - 0.1) return;
-
-      const delaySec = Math.max(0, sceneStart - cycleOffsetSec);
-      const playAt = baseCtxTime + delaySec;
-
-      const maxAllowed = Math.max(1.2, dur - 0.12);
-      const rate = buf.duration > maxAllowed
-        ? Math.min(1.24, Math.max(0.95, buf.duration / maxAllowed))
-        : 1.0;
-
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      src.playbackRate.setValueAtTime(rate, playAt);
-      src.connect(voiceBus);
-
-      const expectedPlayDur = Math.min(maxAllowed, (buf.duration - clipOffset) / rate);
-      if (options.enableMusic !== false) {
-        musicBus.gain.setValueAtTime(0.85, Math.max(audioCtx.currentTime, playAt - 0.05));
-        musicBus.gain.linearRampToValueAtTime(0.28, playAt + 0.08);
-        musicBus.gain.setValueAtTime(0.28, playAt + Math.max(0.1, expectedPlayDur - 0.12));
-        musicBus.gain.linearRampToValueAtTime(0.85, playAt + expectedPlayDur + 0.12);
+      // Scene transition impact (skip scene 0 at t=0 unless starting mid-video, trigger on cuts 1..N)
+      if (idx > 0 && sceneStart >= offsetSec) {
+        const cutWhen = baseTime + (sceneStart - offsetSec);
+        if (enableMusic) {
+          scheduleCutImpact(audioCtx, fxBus, noiseBuffer, cutWhen);
+        }
       }
 
-      src.start(playAt, clipOffset);
-      activeVoiceSources.push(src);
+      if (enableVoiceover) {
+        const buf = voiceBuffers.get(scene.id);
+        if (!buf) return;
+
+        const playStartDelay = Math.max(0, sceneStart - offsetSec);
+        const clipOffset = Math.max(0, offsetSec - sceneStart);
+        if (clipOffset >= buf.duration - 0.05) return;
+
+        const playDur = Math.min(buf.duration - clipOffset, sceneEnd - Math.max(sceneStart, offsetSec));
+        if (playDur <= 0.08) return;
+
+        const startAt = baseTime + playStartDelay;
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const clipGain = audioCtx.createGain();
+        clipGain.gain.setValueAtTime(0.001, startAt);
+        clipGain.gain.linearRampToValueAtTime(1.0, startAt + 0.025);
+        clipGain.gain.setValueAtTime(1.0, startAt + Math.max(0.04, playDur - 0.06));
+        clipGain.gain.linearRampToValueAtTime(0.001, startAt + playDur);
+
+        src.connect(clipGain);
+        clipGain.connect(voiceBus);
+
+        // Sidechain duck music cleanly under each voiceover cue
+        musicBus.gain.setValueAtTime(musicBus.gain.value, Math.max(audioCtx.currentTime, startAt - 0.04));
+        musicBus.gain.linearRampToValueAtTime(0.24, startAt + 0.04);
+        musicBus.gain.setValueAtTime(0.24, startAt + Math.max(0.05, playDur - 0.08));
+        musicBus.gain.linearRampToValueAtTime(0.88, startAt + playDur + 0.25);
+
+        activeVoiceSources.add(src);
+        src.onended = () => {
+          activeVoiceSources.delete(src);
+        };
+        src.start(startAt, clipOffset, playDur);
+      }
     });
 
-    const totalCycleSec = Math.max(1, sceneCursorSec);
-    if (options.loop) {
-      const remainingMs = Math.max(400, (totalCycleSec - cycleOffsetSec) * 1000);
-      const loopTimer = window.setTimeout(() => {
-        if (!stopped) scheduleVoiceCycle(0);
+    if (loop && !stopped) {
+      const remainingMs = Math.max(1200, (totalSceneDurationSec - offsetSec) * 1000);
+      loopTimer = window.setTimeout(() => {
+        if (!stopped) {
+          scheduleTimelineCycle(0);
+        }
       }, remainingMs);
-      activeTimers.push(loopTimer);
     }
   };
 
-  if (voiceBuffers.size > 0) {
-    scheduleVoiceCycle(Math.max(0, options.startOffsetSec ?? 0));
+  if (scenes.length > 0) {
+    scheduleTimelineCycle(Math.max(0, startOffsetSec));
   }
 
   return {
-    tracks: dest ? dest.stream.getAudioTracks() : [],
+    tracks: streamDest ? streamDest.stream.getAudioTracks() : [],
     voiceCount: voiceBuffers.size,
     stop: async () => {
+      if (stopped) return;
       stopped = true;
-      activeTimers.forEach((id) => {
-        window.clearInterval(id);
-        window.clearTimeout(id);
-      });
-      padOscs.forEach((osc) => {
-        try {
-          osc.stop();
-        } catch {
-          // Ignore already stopped oscillators
-        }
-      });
+      if (beatTimer !== null) {
+        window.clearInterval(beatTimer);
+        beatTimer = null;
+      }
+      if (loopTimer !== null) {
+        window.clearTimeout(loopTimer);
+        loopTimer = null;
+      }
+      if (padTimer !== null) {
+        window.clearInterval(padTimer);
+        padTimer = null;
+      }
       activeVoiceSources.forEach((src) => {
         try {
           src.stop();
         } catch {
-          // Ignore already stopped voice buffers
+          // Ignore already stopped
         }
       });
+      activeVoiceSources.clear();
       try {
         await audioCtx.close();
       } catch {
@@ -263,76 +413,35 @@ export async function startAudioMixPlayback(
   };
 }
 
-/**
- * Legacy synchronous soundtrack helper preserved for compatibility.
- */
 export function startSynthSoundtrack(bpm: number, mood: MoodPreset): SynthController | null {
-  if (typeof AudioContext === "undefined") return null;
+  if (typeof window === "undefined") return null;
+  let inner: SynthController | null = null;
+  let cancelled = false;
 
-  const audioCtx = new AudioContext();
-  const dest = audioCtx.createMediaStreamDestination();
-  const chords = MOOD_FREQUENCIES[mood];
-
-  const padGain = audioCtx.createGain();
-  padGain.gain.value = 0.045;
-  padGain.connect(dest);
-
-  const padOscs = chords.slice(0, 3).map((freq) => {
-    const osc = audioCtx.createOscillator();
-    osc.type = "triangle";
-    osc.frequency.value = freq * 2;
-    osc.connect(padGain);
-    osc.start();
-    return osc;
+  void startAudioMixPlayback({
+    bpm,
+    mood,
+    enableMusic: true,
+    enableVoiceover: false,
+    routeToSpeakers: false,
+    routeToStream: true,
+    loop: true,
+  }).then((ctrl) => {
+    if (cancelled) {
+      void ctrl?.stop();
+    } else {
+      inner = ctrl;
+    }
   });
 
-  let stepIndex = 0;
-  const triggerStep = () => {
-    const now = audioCtx.currentTime;
-
-    const kickOsc = audioCtx.createOscillator();
-    const kickGain = audioCtx.createGain();
-    kickOsc.type = "sine";
-    kickOsc.frequency.setValueAtTime(135, now);
-    kickOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-    kickGain.gain.setValueAtTime(0.24, now);
-    kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    kickOsc.connect(kickGain);
-    kickGain.connect(dest);
-    kickOsc.start(now);
-    kickOsc.stop(now + 0.17);
-
-    const bassOsc = audioCtx.createOscillator();
-    const bassGain = audioCtx.createGain();
-    bassOsc.type = "sawtooth";
-    bassOsc.frequency.setValueAtTime(chords[stepIndex % chords.length] / 2, now);
-    bassGain.gain.setValueAtTime(0.06, now);
-    bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    bassOsc.connect(bassGain);
-    bassGain.connect(dest);
-    bassOsc.start(now);
-    bassOsc.stop(now + 0.25);
-
-    stepIndex += 1;
-  };
-
-  triggerStep();
-  const intervalMs = Math.round((60 / Math.max(60, bpm)) * 1000);
-  const timerId = window.setInterval(triggerStep, intervalMs);
-
   return {
-    tracks: dest.stream.getAudioTracks(),
+    tracks: [],
     voiceCount: 0,
     stop: async () => {
-      window.clearInterval(timerId);
-      padOscs.forEach((osc) => {
-        try {
-          osc.stop();
-        } catch {
-          // Ignore already stopped oscillators
-        }
-      });
-      await audioCtx.close();
+      cancelled = true;
+      if (inner) {
+        await inner.stop();
+      }
     },
   };
 }
