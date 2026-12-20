@@ -715,7 +715,7 @@ export default function UnifiedAppStudio() {
 
         const storyboard = await generateStoryboardAuto({
           prompt: promptText,
-          format: aspect === "16:9" ? "youtube-landscape" : "reels-shorts",
+          format: aspect === "16:9" ? "explainer" : "reels-shorts",
           targetDurationSec,
           mood,
           cinemaStyle,
