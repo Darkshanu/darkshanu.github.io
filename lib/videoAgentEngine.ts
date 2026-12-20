@@ -135,7 +135,6 @@ const HINGLISH_TOPIC_MAP: Record<string, string> = {
   raja: "warrior king",
 };
 
-// Diversified pool of free HuggingFace FLUX Spaces so scenes never hit the same single ZeroGPU cap
 const IMAGE_SPACES = [
   "https://evalstate-flux1-schnell.hf.space",
   "https://black-forest-labs-flux-1-schnell.hf.space",
@@ -178,7 +177,7 @@ const HORDE_ANIME_ALLOWLIST = [
 const EDGE_TTS_SPACE = "https://innoai-edge-tts-text-to-speech.hf.space";
 
 const REJECT_IMAGE_REGEX =
-  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d|agostini|corey_from|bicycle_race|escort|police)/i;
+  /(portrait|headshot|cropped|actor|actress|singer|politician|logo|emblem|coat_of_arms|flag|map|diagram|chart|signature|stamp|coin|banknote|gravestone|tomb|memorial|census|nara|poster|screenshot|icon|diner|motel|apartments|museum|geograph|crescent_moon|\.svg|\.pdf|\.tif|19[0-8]\d|18\d\d|agostini|corey_from|bicycle_race|escort|police)/i;
 
 export const QUICK_AGENT_PROMPTS: Array<{
   label: string;
@@ -655,7 +654,6 @@ async function generateHordeSceneImageBlob(params: {
         faulted?: boolean;
       };
       if (check.faulted) break;
-      // Fast bailout if anonymous worker queue is congested (> 65s wait)
       if (!check.done && typeof check.wait_time === "number" && check.wait_time > 65) {
         break;
       }
@@ -958,7 +956,6 @@ export async function renderProceduralArtworkBlob(params: {
   ctx.fillStyle = orbGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Futuristic neon city skyline silhouette
   ctx.save();
   let curX = -20;
   for (let b = 0; b < 18 && curX < w + 20; b++) {
@@ -972,7 +969,6 @@ export async function renderProceduralArtworkBlob(params: {
     curX += bw * 0.86;
   }
 
-  // Perspective neon speed grid & light trails on wet asphalt
   const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
   groundGrad.addColorStop(0, "#070c1c");
   groundGrad.addColorStop(1, "#020409");
@@ -989,7 +985,6 @@ export async function renderProceduralArtworkBlob(params: {
     ctx.stroke();
   }
 
-  // Racing neon light streaks
   for (let t = 0; t < 12; t++) {
     const laneOffset = (rand(t + 200) - 0.5) * w * 0.7;
     ctx.strokeStyle = t % 2 === 0 ? glowColor : secGlow;
@@ -1007,34 +1002,39 @@ export async function renderProceduralArtworkBlob(params: {
   });
 }
 
-async function queryOpenverseCleanPhotoUrls(query: string): Promise<string[]> {
-  if (!query.trim()) return [];
-  const apiUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(
-    query
-  )}&page_size=12&mature=false`;
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 5500);
-  try {
-    const res = await fetch(apiUrl, { signal: controller.signal });
-    if (!res.ok) return [];
-    const data = (await res.json()) as {
-      results?: Array<{ url?: string; thumbnail?: string; width?: number; height?: number }>;
-    };
-    return (data.results || [])
-      .filter((r) => (r.width ?? 600) >= 500 && !REJECT_IMAGE_REGEX.test(r.url || ""))
-      .map((r) => r.thumbnail || r.url || "")
-      .filter(Boolean);
-  } catch {
-    return [];
-  } finally {
-    window.clearTimeout(timer);
+async function queryOpenverseCleanPhotoUrls(queries: string[]): Promise<string[]> {
+  const collected: string[] = [];
+  for (const q of queries) {
+    if (!q.trim() || collected.length >= 6) break;
+    const apiUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(
+      q
+    )}&page_size=12&mature=false`;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(apiUrl, { signal: controller.signal });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        results?: Array<{ url?: string; thumbnail?: string; width?: number; height?: number }>;
+      };
+      for (const r of data.results || []) {
+        const src = r.thumbnail || r.url || "";
+        if (!src || (r.width ?? 600) < 500 || REJECT_IMAGE_REGEX.test(src)) continue;
+        if (!collected.includes(src)) collected.push(src);
+      }
+    } catch {
+      // Try next query
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
+  return collected;
 }
 
 async function queryCommonsCleanPhotoUrls(queries: string[]): Promise<string[]> {
   const urls: string[] = [];
   for (const query of queries) {
-    if (!query.trim() || urls.length >= 6) break;
+    if (!query.trim() || urls.length >= 8) break;
     const apiUrl =
       `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
         `filetype:bitmap ${query}`
@@ -1108,7 +1108,6 @@ export async function enrichScenesWithRealVisuals(params: {
 
   let doneCount = 0;
 
-  // Assign each scene its OWN distinct HuggingFace Space from our 6-space pool (+ failover)
   const generatedBlobs = await Promise.all(
     scenes.map(async (scene, idx) => {
       const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
@@ -1165,22 +1164,29 @@ export async function enrichScenesWithRealVisuals(params: {
     })
   );
 
-  // Clean photography fallback ONLY if any scene missed all AI Spaces & AI Horde
+  // Action-subject-first clean photography fallback ONLY if any scene missed all AI Spaces & AI Horde
   const hasMissing = generatedBlobs.some((b) => !b);
   let backupPool: string[] = [];
   if (hasMissing) {
     const subjectTokens = extractKeywords(cleanTopicLabel(topicPrompt)).filter(
       (k) => !STOCK_META_STOP_WORDS.has(k)
     );
-    const primaryQuery = subjectTokens.slice(0, 3).join(" ").trim() || "neon night city";
-    backupPool = await queryOpenverseCleanPhotoUrls(primaryQuery);
+    const tailSubject = subjectTokens.slice(-2).join(" ").trim();
+    const headSetting = subjectTokens.slice(0, 2).join(" ").trim();
+    const prioritizedQueries = Array.from(
+      new Set(
+        [
+          tailSubject ? `${tailSubject} night` : "",
+          tailSubject,
+          headSetting,
+          subjectTokens[subjectTokens.length - 1] || "",
+          "cyberpunk neon night",
+        ].filter(Boolean)
+      )
+    );
+    backupPool = await queryOpenverseCleanPhotoUrls(prioritizedQueries);
     if (backupPool.length < scenes.length) {
-      const progressiveQueries = [
-        subjectTokens.slice(0, 2).join(" "),
-        subjectTokens[0] || "",
-        "neon night city",
-      ].filter(Boolean);
-      const commonsUrls = await queryCommonsCleanPhotoUrls(progressiveQueries);
+      const commonsUrls = await queryCommonsCleanPhotoUrls(prioritizedQueries);
       backupPool = [...backupPool, ...commonsUrls];
     }
   }
