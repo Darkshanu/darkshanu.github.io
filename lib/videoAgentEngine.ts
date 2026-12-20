@@ -135,9 +135,14 @@ const HINGLISH_TOPIC_MAP: Record<string, string> = {
   raja: "warrior king",
 };
 
-const FLUX_SPACES = [
+// Diversified pool of free HuggingFace FLUX Spaces so scenes never hit the same single ZeroGPU cap
+const IMAGE_SPACES = [
   "https://evalstate-flux1-schnell.hf.space",
   "https://black-forest-labs-flux-1-schnell.hf.space",
+  "https://nihalgazi-flux-unlimited.hf.space",
+  "https://kingnish-realtime-flux.hf.space",
+  "https://multimodalart-flux-1-merged.hf.space",
+  "https://damarjati-flux-1-realismlora.hf.space",
 ];
 
 const HORDE_PHOTOREAL_ALLOWLIST = [
@@ -403,7 +408,6 @@ export function generateStoryboardFromPrompt(options: AgentPromptOptions): Video
     ];
   }
 
-  // Clean accidental mixed script
   drafts = drafts.map((d) => ({
     ...d,
     narration: d.narration.replace(/Chamakती/g, "Chamakti"),
@@ -537,7 +541,7 @@ function parseGradioCompletePayload(sseText: string): unknown[] | null {
   return null;
 }
 
-async function fetchBlobWithFreshTimeout(url: string, timeoutMs = 14000): Promise<Blob | null> {
+async function fetchBlobWithFreshTimeout(url: string, timeoutMs = 30000): Promise<Blob | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -601,7 +605,6 @@ async function generateHordeSceneImageBlob(params: {
     await new Promise((r) => window.setTimeout(r, params.initialDelayMs));
   }
 
-  // Keep anonymous-tier requests strictly under AI Horde's free KudosUpfront cap (~12 kudos)
   const w = align64(params.width >= params.height ? (params.width === params.height ? 512 : 640) : 448);
   const h = align64(params.height > params.width ? 704 : params.width === params.height ? 512 : 448);
   const deadline = Date.now() + params.timeoutMs;
@@ -652,13 +655,17 @@ async function generateHordeSceneImageBlob(params: {
         faulted?: boolean;
       };
       if (check.faulted) break;
+      // Fast bailout if anonymous worker queue is congested (> 65s wait)
+      if (!check.done && typeof check.wait_time === "number" && check.wait_time > 65) {
+        break;
+      }
       if (check.done) {
         const statusRes = await fetch(`https://aihorde.net/api/v2/generate/status/${submitted.id}`);
         if (statusRes.ok) {
           const status = (await statusRes.json()) as { generations?: Array<{ img?: string }> };
           const imgUrl = status.generations?.[0]?.img;
           if (imgUrl) {
-            const blob = await fetchBlobWithFreshTimeout(imgUrl, 14000);
+            const blob = await fetchBlobWithFreshTimeout(imgUrl, 24000);
             if (blob && blob.size > 2048) return blob;
           }
         }
@@ -671,6 +678,101 @@ async function generateHordeSceneImageBlob(params: {
   return null;
 }
 
+interface GradioParamSpec {
+  parameter_name?: string;
+  label?: string;
+  parameter_default?: unknown;
+}
+
+interface GradioEndpointSpec {
+  parameters?: GradioParamSpec[];
+}
+
+const gradioSpecCache = new Map<
+  string,
+  { endpoint: string; parameters: GradioParamSpec[] } | null
+>();
+
+async function resolveGradioEndpointSpec(base: string): Promise<{
+  endpoint: string;
+  parameters: GradioParamSpec[];
+} | null> {
+  if (gradioSpecCache.has(base)) {
+    return gradioSpecCache.get(base) ?? null;
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${base}/gradio_api/info`, { signal: controller.signal });
+    if (!res.ok) {
+      gradioSpecCache.set(base, null);
+      return null;
+    }
+    const info = (await res.json()) as {
+      named_endpoints?: Record<string, GradioEndpointSpec>;
+    };
+    const entries = Object.entries(info.named_endpoints || {});
+    const preferred =
+      entries.find(([name]) => /^\/(infer|generate_image|generate|predict)$/i.test(name)) ||
+      entries.find(([, spec]) =>
+        (spec.parameters || []).some((p) => /prompt/i.test(p.parameter_name || p.label || ""))
+      );
+    if (!preferred) {
+      gradioSpecCache.set(base, null);
+      return null;
+    }
+    const result = {
+      endpoint: preferred[0],
+      parameters: preferred[1].parameters || [],
+    };
+    gradioSpecCache.set(base, result);
+    return result;
+  } catch {
+    gradioSpecCache.set(base, null);
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function buildDynamicGradioArgs(
+  parameters: GradioParamSpec[],
+  params: { prompt: string; seed: number; w: number; h: number }
+): unknown[] {
+  return parameters.map((spec) => {
+    const key = `${spec.parameter_name || ""} ${spec.label || ""}`.toLowerCase();
+    if (/negative/.test(key)) {
+      return "blurry, text, watermark, signature, logo, cartoon, low quality, deformed";
+    }
+    if (/prompt/.test(key)) return params.prompt;
+    if (/randomize/.test(key)) return false;
+    if (/\bseed\b/.test(key)) return params.seed;
+    if (/width/.test(key)) return params.w;
+    if (/height/.test(key)) return params.h;
+    if (/step/.test(key)) {
+      const defNum = typeof spec.parameter_default === "number" ? spec.parameter_default : 4;
+      return Math.max(4, Math.min(8, defNum));
+    }
+    if (/aspect|ratio|resolution|size/.test(key) && typeof spec.parameter_default === "string") {
+      return params.h > params.w ? "9:16" : params.w > params.h ? "16:9" : "1:1";
+    }
+    return spec.parameter_default ?? null;
+  });
+}
+
+function extractGradioImageUrl(payload: unknown[] | null, base: string): string {
+  if (!payload) return "";
+  for (const item of payload) {
+    if (item && typeof item === "object") {
+      const obj = item as { url?: string; path?: string };
+      if (obj.url) return obj.url;
+      if (obj.path) return `${base}/gradio_api/file=${obj.path}`;
+    }
+  }
+  return "";
+}
+
 async function callSingleFluxSpace(params: {
   base: string;
   prompt: string;
@@ -679,31 +781,36 @@ async function callSingleFluxSpace(params: {
   seed: number;
   timeoutMs: number;
 }): Promise<Blob | null> {
+  const spec = await resolveGradioEndpointSpec(params.base);
+  const endpoint = spec?.endpoint || "/infer";
+  const args =
+    spec && spec.parameters.length > 0
+      ? buildDynamicGradioArgs(spec.parameters, params)
+      : [params.prompt, params.seed, false, params.w, params.h, 4];
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), params.timeoutMs);
 
   let rawUrl = "";
   try {
-    const submitRes = await fetch(`${params.base}/gradio_api/call/infer`, {
+    const submitRes = await fetch(`${params.base}/gradio_api/call${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
-      body: JSON.stringify({
-        data: [params.prompt, params.seed, false, params.w, params.h, 4],
-      }),
+      body: JSON.stringify({ data: args }),
     });
     if (!submitRes.ok) return null;
     const submitted = (await submitRes.json()) as { event_id?: string };
     if (!submitted.event_id) return null;
 
-    const sseRes = await fetch(`${params.base}/gradio_api/call/infer/${submitted.event_id}`, {
-      signal: controller.signal,
-    });
+    const sseRes = await fetch(
+      `${params.base}/gradio_api/call${endpoint}/${submitted.event_id}`,
+      { signal: controller.signal }
+    );
     if (!sseRes.ok) return null;
     const sseText = await sseRes.text();
     const payload = parseGradioCompletePayload(sseText);
-    const first = payload?.[0] as { url?: string; path?: string } | undefined;
-    rawUrl = first?.url || (first?.path ? `${params.base}/gradio_api/file=${first.path}` : "");
+    rawUrl = extractGradioImageUrl(payload, params.base);
   } catch {
     return null;
   } finally {
@@ -711,7 +818,7 @@ async function callSingleFluxSpace(params: {
   }
 
   if (!rawUrl) return null;
-  const blob = await fetchBlobWithFreshTimeout(rawUrl, 14000);
+  const blob = await fetchBlobWithFreshTimeout(rawUrl, 32000);
   if (!blob || !blob.type.startsWith("image/") || blob.size < 4096) return null;
   return blob;
 }
@@ -758,7 +865,7 @@ async function generateEdgeTtsAudioBlob(params: {
   }
 
   if (!audioUrl) return null;
-  const blob = await fetchBlobWithFreshTimeout(audioUrl, 14000);
+  const blob = await fetchBlobWithFreshTimeout(audioUrl, 16000);
   if (!blob || blob.size < 512) return null;
   return blob;
 }
@@ -831,7 +938,7 @@ export async function renderProceduralArtworkBlob(params: {
   const topColor = isWarm ? "#1a0b2e" : "#04081a";
   const midColor = isWarm ? "#6d1d57" : "#0e1d44";
   const glowColor = isWarm ? "#f59e0b" : "#22d3ee";
-  const secGlow = isWarm ? "#ec4899" : "#818cf8";
+  const secGlow = isWarm ? "#ec4899" : "#a855f7";
 
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, topColor);
@@ -840,26 +947,58 @@ export async function renderProceduralArtworkBlob(params: {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  const sunX = w * (0.35 + rand(1) * 0.3);
-  const sunY = h * (0.3 + rand(2) * 0.2);
-  const orbGrad = ctx.createRadialGradient(sunX, sunY, w * 0.03, sunX, sunY, w * 0.55);
+  const horizonY = h * 0.62;
+  const sunX = w * (0.42 + rand(1) * 0.16);
+  const sunY = horizonY - h * 0.12;
+  const orbGrad = ctx.createRadialGradient(sunX, sunY, w * 0.03, sunX, sunY, w * 0.6);
   orbGrad.addColorStop(0, "#ffffff");
-  orbGrad.addColorStop(0.18, glowColor);
-  orbGrad.addColorStop(0.5, secGlow + "55");
+  orbGrad.addColorStop(0.16, glowColor);
+  orbGrad.addColorStop(0.45, secGlow + "66");
   orbGrad.addColorStop(1, "transparent");
   ctx.fillStyle = orbGrad;
   ctx.fillRect(0, 0, w, h);
 
+  // Futuristic neon city skyline silhouette
   ctx.save();
-  for (let s = 0; s < 70; s++) {
-    const sx = rand(s + 30) * w;
-    const sy = rand(s + 130) * h * 0.72;
-    const sr = 0.8 + rand(s + 230) * 2.2;
-    ctx.fillStyle = s % 3 === 0 ? glowColor : "#e2e8f0";
-    ctx.globalAlpha = 0.3 + rand(s + 330) * 0.6;
+  let curX = -20;
+  for (let b = 0; b < 18 && curX < w + 20; b++) {
+    const bw = w * (0.06 + rand(b + 5) * 0.09);
+    const bh = h * (0.1 + rand(b + 40) * 0.28);
+    ctx.fillStyle = "#060b19";
+    ctx.fillRect(curX, horizonY - bh, bw + 2, bh + 4);
+    ctx.strokeStyle = b % 2 === 0 ? glowColor + "55" : secGlow + "55";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(curX, horizonY - bh, bw + 2, bh);
+    curX += bw * 0.86;
+  }
+
+  // Perspective neon speed grid & light trails on wet asphalt
+  const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+  groundGrad.addColorStop(0, "#070c1c");
+  groundGrad.addColorStop(1, "#020409");
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(0, horizonY, w, h - horizonY);
+
+  ctx.strokeStyle = glowColor;
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 1.5;
+  for (let g = -6; g <= 6; g++) {
     ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(w * 0.5 + g * (w * 0.03), horizonY);
+    ctx.lineTo(w * 0.5 + g * (w * 0.24), h);
+    ctx.stroke();
+  }
+
+  // Racing neon light streaks
+  for (let t = 0; t < 12; t++) {
+    const laneOffset = (rand(t + 200) - 0.5) * w * 0.7;
+    ctx.strokeStyle = t % 2 === 0 ? glowColor : secGlow;
+    ctx.globalAlpha = 0.45 + rand(t + 250) * 0.4;
+    ctx.lineWidth = 2 + rand(t + 280) * 3;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 + laneOffset * 0.15, horizonY + 8);
+    ctx.lineTo(w * 0.5 + laneOffset * 1.4, h - 10);
+    ctx.stroke();
   }
   ctx.restore();
 
@@ -868,33 +1007,58 @@ export async function renderProceduralArtworkBlob(params: {
   });
 }
 
-async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
+async function queryOpenverseCleanPhotoUrls(query: string): Promise<string[]> {
   if (!query.trim()) return [];
-  const apiUrl =
-    `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-      `filetype:bitmap ${query}`
-    )}&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
-
+  const apiUrl = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(
+    query
+  )}&page_size=12&mature=false`;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 5500);
   try {
     const res = await fetch(apiUrl, { signal: controller.signal });
     if (!res.ok) return [];
-    const data = await res.json();
-    const pages = Object.values(data?.query?.pages || {}) as Array<{
-      index?: number;
-      title?: string;
-      imageinfo?: Array<{
-        thumburl?: string;
-        url?: string;
-        mime?: string;
-        width?: number;
-        height?: number;
+    const data = (await res.json()) as {
+      results?: Array<{ url?: string; thumbnail?: string; width?: number; height?: number }>;
+    };
+    return (data.results || [])
+      .filter((r) => (r.width ?? 600) >= 500 && !REJECT_IMAGE_REGEX.test(r.url || ""))
+      .map((r) => r.thumbnail || r.url || "")
+      .filter(Boolean);
+  } catch {
+    return [];
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function queryCommonsCleanPhotoUrls(queries: string[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const query of queries) {
+    if (!query.trim() || urls.length >= 6) break;
+    const apiUrl =
+      `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+        `filetype:bitmap ${query}`
+      )}&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(apiUrl, { signal: controller.signal });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const pages = Object.values(data?.query?.pages || {}) as Array<{
+        index?: number;
+        title?: string;
+        imageinfo?: Array<{
+          thumburl?: string;
+          url?: string;
+          mime?: string;
+          width?: number;
+          height?: number;
+        }>;
       }>;
-    }>;
-    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
-    return pages
-      .map((p) => {
+      pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+      for (const p of pages) {
         const info = p.imageinfo?.[0];
         const title = p.title || "";
         const src = info?.thumburl || info?.url || "";
@@ -902,16 +1066,17 @@ async function queryCommonsCleanPhotoUrls(query: string): Promise<string[]> {
         const w = info?.width ?? 0;
         const h = info?.height ?? 0;
         const validMime = mime === "image/jpeg" || mime === "image/webp" || mime === "image/png";
-        if (!src || !validMime || w < 600 || h < 360) return "";
-        if (REJECT_IMAGE_REGEX.test(title) || REJECT_IMAGE_REGEX.test(src)) return "";
-        return src;
-      })
-      .filter(Boolean);
-  } catch {
-    return [];
-  } finally {
-    window.clearTimeout(timer);
+        if (!src || !validMime || w < 600 || h < 360) continue;
+        if (REJECT_IMAGE_REGEX.test(title) || REJECT_IMAGE_REGEX.test(src)) continue;
+        if (!urls.includes(src)) urls.push(src);
+      }
+    } catch {
+      // Try next query
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
+  return urls;
 }
 
 async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> {
@@ -921,7 +1086,7 @@ async function downloadCorsImageBlobUrl(imgUrl: string): Promise<string | null> 
 }
 
 /**
- * Generates custom prompt-matched AI cinema artwork for EVERY scene using FLUX.1-schnell batches + AI Horde GPUs.
+ * Generates custom prompt-matched AI cinema artwork for EVERY scene across 6 FLUX/SDXL Spaces + AI Horde + Openverse backup.
  */
 export async function enrichScenesWithRealVisuals(params: {
   scenes: VideoScene[];
@@ -938,65 +1103,86 @@ export async function enrichScenesWithRealVisuals(params: {
   const suffix = buildStyleSuffix(cinemaStyle);
   const translatedTopic = translateTopicWords(cleanTopicLabel(topicPrompt)) || cleanTopicLabel(topicPrompt);
 
-  // FLUX 9:16 (576x1024), 16:9 (960x544), 1:1 (768x768)
   const fluxW = width >= height ? (width === height ? 768 : 960) : 576;
   const fluxH = height > width ? 1024 : width === height ? 768 : 544;
 
-  const generatedBlobs: Array<Blob | null> = new Array(scenes.length).fill(null);
   let doneCount = 0;
 
-  // Run in batches of 2 so every scene gets its own dedicated FLUX.1-schnell GPU + staggered AI Horde race
-  for (let start = 0; start < scenes.length; start += FLUX_SPACES.length) {
-    const batch = scenes.slice(start, start + FLUX_SPACES.length);
-    await Promise.all(
-      batch.map(async (scene, slotIdx) => {
-        const idx = start + slotIdx;
-        const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
-        const rotatedModels = [
-          activeModels[idx % activeModels.length],
-          ...activeModels.filter((_, mIdx) => mIdx !== idx % activeModels.length).slice(0, 3),
-        ];
+  // Assign each scene its OWN distinct HuggingFace Space from our 6-space pool (+ failover)
+  const generatedBlobs = await Promise.all(
+    scenes.map(async (scene, idx) => {
+      const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
+      const rotatedModels = [
+        activeModels[idx % activeModels.length],
+        ...activeModels.filter((_, mIdx) => mIdx !== idx % activeModels.length).slice(0, 3),
+      ];
 
-        const fluxPromise = callSingleFluxSpace({
-          base: FLUX_SPACES[slotIdx % FLUX_SPACES.length],
+      const primaryBase = IMAGE_SPACES[idx % IMAGE_SPACES.length];
+      const backupBase = IMAGE_SPACES[(idx + 2) % IMAGE_SPACES.length];
+
+      const trySpacesSequentially = async (): Promise<Blob | null> => {
+        const first = await callSingleFluxSpace({
+          base: primaryBase,
           prompt: fullPrompt,
           w: fluxW,
           h: fluxH,
           seed: 5100 + idx * 131 + Math.floor(Math.random() * 400),
-          timeoutMs: 24000,
+          timeoutMs: 22000,
         });
+        if (first) return first;
 
-        const hordePromise = generateHordeSceneImageBlob({
-          prompt: fullPrompt,
-          width,
-          height,
-          models: rotatedModels,
-          timeoutMs: 42000,
-          initialDelayMs: slotIdx * 650,
-        });
+        if (backupBase !== primaryBase) {
+          return await callSingleFluxSpace({
+            base: backupBase,
+            prompt: fullPrompt,
+            w: fluxW,
+            h: fluxH,
+            seed: 7300 + idx * 173 + Math.floor(Math.random() * 400),
+            timeoutMs: 22000,
+          });
+        }
+        return null;
+      };
 
-        const winner = await Promise.race([
-          fluxPromise.then((b) => (b ? b : hordePromise)),
-          hordePromise.then((b) => (b ? b : fluxPromise)),
-        ]);
+      const hordePromise = generateHordeSceneImageBlob({
+        prompt: fullPrompt,
+        width,
+        height,
+        models: rotatedModels,
+        timeoutMs: 36000,
+        initialDelayMs: idx * 600,
+      });
 
-        generatedBlobs[idx] = winner;
-        doneCount += 1;
-        onProgress?.(`Rendered AI cinema scene (${doneCount}/${scenes.length})...`);
-      })
-    );
-  }
+      const spacePromise = trySpacesSequentially();
+      const winner = await Promise.race([
+        spacePromise.then((b) => (b ? b : hordePromise)),
+        hordePromise.then((b) => (b ? b : spacePromise)),
+      ]);
 
-  // Emergency fallback ONLY if an individual scene failed BOTH FLUX & AI Horde
+      doneCount += 1;
+      onProgress?.(`Rendered AI cinema scene (${doneCount}/${scenes.length})...`);
+      return winner;
+    })
+  );
+
+  // Clean photography fallback ONLY if any scene missed all AI Spaces & AI Horde
   const hasMissing = generatedBlobs.some((b) => !b);
   let backupPool: string[] = [];
   if (hasMissing) {
     const subjectTokens = extractKeywords(cleanTopicLabel(topicPrompt)).filter(
       (k) => !STOCK_META_STOP_WORDS.has(k)
     );
-    const searchQuery =
-      subjectTokens.slice(0, 3).join(" ").trim() || "cyberpunk neon city";
-    backupPool = await queryCommonsCleanPhotoUrls(searchQuery);
+    const primaryQuery = subjectTokens.slice(0, 3).join(" ").trim() || "neon night city";
+    backupPool = await queryOpenverseCleanPhotoUrls(primaryQuery);
+    if (backupPool.length < scenes.length) {
+      const progressiveQueries = [
+        subjectTokens.slice(0, 2).join(" "),
+        subjectTokens[0] || "",
+        "neon night city",
+      ].filter(Boolean);
+      const commonsUrls = await queryCommonsCleanPhotoUrls(progressiveQueries);
+      backupPool = [...backupPool, ...commonsUrls];
+    }
   }
 
   return Promise.all(
@@ -1046,7 +1232,7 @@ export async function fetchSceneVisualBlobUrl(params: {
   const prompt = `${translateTopicWords(params.visualPrompt) || params.visualPrompt}, ${buildStyleSuffix(params.cinemaStyle)}`;
 
   const fluxBlob = await callSingleFluxSpace({
-    base: FLUX_SPACES[(params.seed ?? 0) % FLUX_SPACES.length],
+    base: IMAGE_SPACES[(params.seed ?? 0) % IMAGE_SPACES.length],
     prompt,
     w,
     h,
@@ -1061,7 +1247,7 @@ export async function fetchSceneVisualBlobUrl(params: {
     width: params.width,
     height: params.height,
     models: models.slice(0, 4),
-    timeoutMs: 42000,
+    timeoutMs: 32000,
   });
   if (hordeBlob) return URL.createObjectURL(hordeBlob);
 
@@ -1076,7 +1262,7 @@ export async function fetchSceneVisualBlobUrl(params: {
 }
 
 /**
- * Generates ultra-detailed AI artwork via FLUX.1-schnell & active AI Horde GPUs.
+ * Generates ultra-detailed AI artwork via FLUX Spaces & active AI Horde GPUs.
  */
 export async function generateFreeStudioImageBlob(params: {
   prompt: string;
@@ -1096,10 +1282,10 @@ export async function generateFreeStudioImageBlob(params: {
     width: params.width,
     height: params.height,
     models: models.slice(0, 4),
-    timeoutMs: 42000,
+    timeoutMs: 32000,
   });
   const fluxPromise = callSingleFluxSpace({
-    base: FLUX_SPACES[(params.seed ?? 0) % FLUX_SPACES.length],
+    base: IMAGE_SPACES[(params.seed ?? 0) % IMAGE_SPACES.length],
     prompt: fullPrompt,
     w: fluxW,
     h: fluxH,
