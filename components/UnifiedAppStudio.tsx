@@ -299,11 +299,16 @@ function InlineVideoCard({
       for (let i = 0; i < scenes.length; i++) {
         const sc = scenes[i];
         if (t <= acc + sc.durationSec || i === scenes.length - 1) {
-          return { scene: sc, idx: i, local: Math.max(0, t - acc) };
+          return {
+            scene: sc,
+            prevScene: i > 0 ? scenes[i - 1] : null,
+            idx: i,
+            local: Math.max(0, t - acc),
+          };
         }
         acc += sc.durationSec;
       }
-      return { scene: scenes[0], idx: 0, local: 0 };
+      return { scene: scenes[0], prevScene: null, idx: 0, local: 0 };
     },
     [scenes]
   );
@@ -380,6 +385,7 @@ function InlineVideoCard({
             w: dims.w,
             h: dims.h,
             scene: r.scene,
+            prevScene: r.prevScene,
             scenes,
             sceneIndex: r.idx,
             localTime: r.local,
@@ -487,6 +493,7 @@ function InlineVideoCard({
             w: dims.w,
             h: dims.h,
             scene: r.scene,
+            prevScene: r.prevScene,
             scenes,
             sceneIndex: r.idx,
             localTime: r.local,
@@ -701,16 +708,20 @@ export default function UnifiedAppStudio() {
         const cinemaStyle: CinemaStyle = /\b(anime|donghua|3d)\b/i.test(promptText)
           ? "donghua-anime"
           : "seedance-photoreal";
+        const durMatch = promptText.match(/\b(\d{1,2})\s*(?:s|sec|second|seconds)\b/i);
+        const targetDurationSec = durMatch
+          ? Math.max(10, Math.min(30, parseInt(durMatch[1], 10)))
+          : 15;
 
         const storyboard = await generateStoryboardAuto({
           prompt: promptText,
-          format: "reels-shorts",
-          targetDurationSec: 15,
+          format: aspect === "16:9" ? "youtube-landscape" : "reels-shorts",
+          targetDurationSec,
           mood,
           cinemaStyle,
         });
 
-        setBusyLabel("Rendering ultra-real scenes & AI voiceover...");
+        setBusyLabel("Rendering ultra-real AI cinema scenes & voiceover (taking ~35-55s)...");
         const dims = ASPECT_MAP[aspect];
         const [visualScenes, voicedScenes] = await Promise.all([
           enrichScenesWithRealVisuals({
@@ -719,8 +730,9 @@ export default function UnifiedAppStudio() {
             cinemaStyle,
             width: dims.w,
             height: dims.h,
+            onProgress: (msg) => setBusyLabel(msg),
           }),
-          enrichScenesWithVoiceover(storyboard.scenes, promptText),
+          enrichScenesWithVoiceover(storyboard.scenes, promptText, (msg) => setBusyLabel(msg)),
         ]);
 
         const finalScenes: VideoScene[] = visualScenes.map((sc, i) => ({
