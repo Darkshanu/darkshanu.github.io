@@ -77,6 +77,7 @@ export default function Navbar() {
 
   const navLinks = [
     { name: "Home", href: "/" },
+    { name: "AI Agent", href: "/studio/" },
     { name: "AI Video Studio", href: "/tools/web3-motion/ai-video-studio/" },
     { name: "DeepSeek R1", href: "/tools/developer/deepseek-reasoner/" },
     { name: "AI Image Studio", href: "/tools/image/ai-image-studio/" },
@@ -117,12 +118,12 @@ export default function Navbar() {
           </motion.div>
 
           {/* Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-8">
+          <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
                 href={link.href}
-                className="hover-underline text-sm font-medium transition-colors text-glow"
+                className="hover-underline text-sm font-medium transition-colors text-glow whitespace-nowrap"
                 data-hoverable
               >
                 {link.name}
