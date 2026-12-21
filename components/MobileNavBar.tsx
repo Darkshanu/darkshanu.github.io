@@ -49,7 +49,7 @@ export default function MobileNavBar({ onOpenSearch, onOpenMenu }: MobileNavBarP
       : onlineUtilities.filter((t) => t.category === activeCategory);
 
   const isHome = pathname === "/";
-  const isAiChat = pathname === "/tools/developer/ai-chat";
+  const isAiAgent = pathname.startsWith("/studio");
 
   return (
     <>
@@ -96,14 +96,14 @@ export default function MobileNavBar({ onOpenSearch, onOpenMenu }: MobileNavBarP
           </button>
 
           <Link
-            href="/tools/developer/ai-chat"
+            href="/studio/"
             onClick={() => setDrawerOpen(false)}
             className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors ${
-              isAiChat && !drawerOpen ? "text-blue-500" : "opacity-70 hover:opacity-100"
+              isAiAgent && !drawerOpen ? "text-blue-500" : "opacity-70 hover:opacity-100"
             }`}
           >
             <Bot className="w-5 h-5" />
-            <span>AI Chat</span>
+            <span>AI Agent</span>
           </Link>
 
           <button
