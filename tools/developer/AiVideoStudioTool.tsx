@@ -18,6 +18,9 @@ import {
   Copy,
   RefreshCw,
   Smartphone,
+  Bot,
+  Check,
+  Send,
 } from "lucide-react";
 import { APK_DOWNLOAD_URL } from "@/lib/siteConfig";
 import {
@@ -36,6 +39,12 @@ import {
   generateStoryboardAuto,
   generateStoryboardFromPrompt,
 } from "@/lib/videoAgentEngine";
+import {
+  VIDEO_AGENT_QUICK_MISSIONS,
+  VideoDirectorStep,
+  VideoSeoKit,
+  runVideoDirectorAgent,
+} from "@/lib/videoDirectorAgent";
 import { ASPECT_MAP, drawSceneFrame } from "@/lib/videoCanvasRenderer";
 import { startAudioMixPlayback, type SynthController } from "@/lib/videoAudioSynth";
 
@@ -66,6 +75,14 @@ export default function AiVideoStudioTool() {
   const [agentStatus, setAgentStatus] = useState<string | null>(null);
   const [agentLoading, setAgentLoading] = useState(false);
   const [rerollingShotId, setRerollingShotId] = useState<string | null>(null);
+
+  // AI Video Director Copilot state
+  const [copilotCommand, setCopilotCommand] = useState("");
+  const [copilotBusy, setCopilotBusy] = useState(false);
+  const [copilotSteps, setCopilotSteps] = useState<VideoDirectorStep[]>([]);
+  const [copilotReply, setCopilotReply] = useState<string | null>(null);
+  const [copilotSeoKit, setCopilotSeoKit] = useState<VideoSeoKit | null>(null);
+  const [seoCopied, setSeoCopied] = useState(false);
 
   // Timeline & Render state
   const [scenes, setScenes] = useState<VideoScene[]>(INITIAL_SCENES);
@@ -353,6 +370,84 @@ export default function AiVideoStudioTool() {
     }
   };
 
+  const runCopilotAgent = async (overrideCmd?: string) => {
+    const cmd = (overrideCmd ?? copilotCommand).trim();
+    if (!cmd || copilotBusy || agentLoading || isExporting) return;
+
+    if (!overrideCmd) setCopilotCommand("");
+    setCopilotBusy(true);
+    setCopilotSteps([{ id: "boot", label: "Starting AI Video Director Agent...", status: "running" }]);
+
+    try {
+      const output = await runVideoDirectorAgent(
+        {
+          instruction: cmd,
+          currentPrompt: agentPrompt,
+          format,
+          cinemaStyle,
+          targetDuration,
+          mood,
+          bpm,
+          scenes,
+          selectedSceneId: selectedId,
+        },
+        (steps, statusText) => {
+          setCopilotSteps(steps);
+          setAgentStatus(statusText);
+        }
+      );
+
+      setCopilotSteps(output.steps);
+      setCopilotReply(output.reply);
+
+      if (output.nextPrompt) setAgentPrompt(output.nextPrompt);
+      if (output.nextFormat) applyFormatSelection(output.nextFormat);
+      else if (output.nextAspect) applyAspectSelection(output.nextAspect);
+      if (output.nextCinemaStyle) setCinemaStyle(output.nextCinemaStyle);
+      if (output.nextTargetDuration) setTargetDuration(output.nextTargetDuration);
+      if (output.nextMood) setMood(output.nextMood);
+      if (typeof output.nextBpm === "number") setBpm(output.nextBpm);
+      if (output.nextScenes && output.nextScenes.length > 0) {
+        setScenes(output.nextScenes);
+        if (output.intent === "create_video") {
+          timeCursorRef.current = 0;
+          setCurrentTime(0);
+          setIsPlaying(true);
+        }
+      }
+      if (output.nextSelectedId) setSelectedId(output.nextSelectedId);
+      if (typeof output.enableVoicePreview === "boolean") {
+        setVoicePreview(output.enableVoicePreview);
+      }
+      if (output.seoKit) {
+        setCopilotSeoKit(output.seoKit);
+        setSeoCopied(false);
+      }
+      setAgentStatus(output.reply.replace(/\*\*/g, ""));
+
+      if (output.triggerExportWebm) {
+        window.setTimeout(() => {
+          void exportWebmVideo();
+        }, 120);
+      }
+    } catch (err) {
+      setCopilotReply(err instanceof Error ? err.message : "Agent action failed — please retry.");
+    } finally {
+      setCopilotBusy(false);
+    }
+  };
+
+  const copySeoKit = async () => {
+    if (!copilotSeoKit) return;
+    try {
+      await navigator.clipboard.writeText(copilotSeoKit.rawText);
+      setSeoCopied(true);
+      window.setTimeout(() => setSeoCopied(false), 1800);
+    } catch {
+      setExportStatus("Clipboard permission denied by browser.");
+    }
+  };
+
   const rerollSelectedVisual = async () => {
     if (!selectedScene) return;
     setRerollingShotId(selectedScene.id);
@@ -572,7 +667,7 @@ export default function AiVideoStudioTool() {
           />
           <button
             onClick={() => runPromptDirector()}
-            disabled={agentLoading}
+            disabled={agentLoading || copilotBusy}
             className="md:w-56 px-5 py-3 rounded-2xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:brightness-110 disabled:opacity-50 text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
           >
             <Sparkles className="w-4 h-4" />
@@ -665,7 +760,7 @@ export default function AiVideoStudioTool() {
           {QUICK_AGENT_PROMPTS.map((q) => (
             <button
               key={q.label}
-              disabled={agentLoading}
+              disabled={agentLoading || copilotBusy}
               onClick={() =>
                 runPromptDirector({
                   prompt: q.prompt,
@@ -688,7 +783,130 @@ export default function AiVideoStudioTool() {
         )}
       </div>
 
-      {/* 2. Studio Preview + Multi-Shot Editor */}
+      {/* 2. Autonomous AI Video Director Copilot */}
+      <div className="glass p-4 sm:p-5 rounded-3xl border border-indigo-500/30 bg-gradient-to-br from-indigo-950/35 via-slate-950/70 to-cyan-950/25 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center text-white shadow shadow-cyan-500/20">
+              <Bot className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs sm:text-sm font-extrabold text-white flex items-center gap-2">
+                <span>AI Video Director Agent</span>
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
+                  Timeline Copilot
+                </span>
+              </div>
+              <p className="text-[11px] text-white/55">
+                Hinglish ya English me command do — script rewrite, climax twist shot, AI voiceover, camera pacing ya YouTube SEO kit instant ready!
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 1-Tap Video Agent Power Actions */}
+        <div className="flex flex-wrap gap-1.5">
+          {VIDEO_AGENT_QUICK_MISSIONS.map((mission) => (
+            <button
+              key={mission.label}
+              type="button"
+              disabled={copilotBusy || agentLoading || isExporting}
+              onClick={() => void runCopilotAgent(mission.command)}
+              className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-indigo-500/20 border border-white/10 hover:border-cyan-400/40 text-[11px] font-bold text-cyan-200 transition-all disabled:opacity-45"
+            >
+              {mission.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Natural Language Agent Command Input */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runCopilotAgent();
+          }}
+          className="flex flex-col sm:flex-row gap-2"
+        >
+          <input
+            type="text"
+            value={copilotCommand}
+            onChange={(e) => setCopilotCommand(e.target.value)}
+            placeholder="Command AI Video Agent (e.g. 'Captions Hinglish me viral banao', '+ twist climax shot jodo', 'YouTube SEO kit banao')..."
+            className="flex-1 rounded-2xl bg-black/50 border border-white/15 px-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-cyan-400"
+          />
+          <button
+            type="submit"
+            disabled={copilotBusy || agentLoading || isExporting || !copilotCommand.trim()}
+            className="sm:w-40 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-cyan-500 hover:brightness-110 disabled:opacity-45 text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 shadow"
+          >
+            {copilotBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+            <span>{copilotBusy ? "Working..." : "Run Agent"}</span>
+          </button>
+        </form>
+
+        {/* Agent Step Pills & Reply */}
+        {copilotSteps.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
+            {copilotSteps.map((s) => (
+              <span
+                key={s.id}
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                  s.status === "done"
+                    ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                    : s.status === "running"
+                      ? "bg-cyan-500/20 border-cyan-400/45 text-cyan-200"
+                      : "bg-red-500/15 border-red-500/30 text-red-300"
+                }`}
+              >
+                {s.status === "done" ? "✓" : s.status === "running" ? "▸" : "!"} {s.label}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {copilotReply && (
+          <div className="rounded-2xl bg-black/45 border border-white/10 px-3.5 py-2.5 text-xs text-slate-200">
+            {copilotReply.replace(/\*\*/g, "")}
+          </div>
+        )}
+
+        {copilotSeoKit && (
+          <div className="rounded-2xl bg-black/55 border border-cyan-500/30 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">
+                Viral YouTube Shorts & Instagram Reels Kit
+              </span>
+              <button
+                type="button"
+                onClick={copySeoKit}
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 text-[11px] font-bold inline-flex items-center gap-1"
+              >
+                {seoCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                {seoCopied ? "Copied!" : "Copy Kit"}
+              </button>
+            </div>
+            <div className="space-y-1 text-xs text-white/90">
+              <div>
+                <span className="text-white/50 font-semibold">Title: </span>
+                <span className="font-bold text-white">{copilotSeoKit.title}</span>
+              </div>
+              <div>
+                <span className="text-white/50 font-semibold">Opening Hook: </span>
+                <span>{copilotSeoKit.hook}</span>
+              </div>
+              <div>
+                <span className="text-white/50 font-semibold">Caption: </span>
+                <span className="text-white/80">{copilotSeoKit.description}</span>
+              </div>
+              <div className="text-[11px] text-cyan-300 font-mono break-words pt-0.5">
+                {copilotSeoKit.hashtags.join(" ")}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Studio Preview + Multi-Shot Editor */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* Left: Live Render Monitor */}
         <div className="lg:col-span-5 min-w-0 space-y-3">
