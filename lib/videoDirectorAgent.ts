@@ -166,7 +166,7 @@ function extractOverrides(instruction: string): {
 function classifyIntent(instruction: string): VideoDirectorIntent {
   const lower = instruction.toLowerCase();
 
-  if (/\b(export|download|save)\b.*\b(video|webm|reel|file)\b/i.test(lower) || /\bwebm\b/i.test(lower)) {
+  if ((/\b(export|download|save|nikalo)\b/i.test(lower) && /\b(video|webm|reel|file)\b/i.test(lower)) || /\bwebm\b/i.test(lower)) {
     return "export_webm";
   }
   if (/\b(seo|title|tag|tags|hashtag|hashtags|description|caption pack|viral kit|metadata)\b/i.test(lower)) {
@@ -174,27 +174,26 @@ function classifyIntent(instruction: string): VideoDirectorIntent {
   }
   if (
     (/\b(this|selected|current|ye|is)\s+(shot|scene|frame|image|photo)\b/i.test(lower) &&
-      /\b(change|replace|new|reroll|badlo|dubara|regen|fresh|generate)\b/i.test(lower)) ||
+      /\b(change|replace|new|reroll|badlo|dubara|regen|fresh|generate|banao)\b/i.test(lower)) ||
     /\bnew ai frame\b/i.test(lower)
   ) {
     return "reroll_selected_visual";
   }
-  if (/\b(add|append|extend|jodo|jod|extra|naya)\b.*\b(shot|scene|climax|ending|outro|twist|cta|hook)\b/i.test(lower)) {
+  if (
+    /\b(add|append|extend|jodo|jod|lagao|extra|naya)\b/i.test(lower) &&
+    /\b(shot|scene|climax|ending|outro|twist|cta)\b/i.test(lower)
+  ) {
     return "add_climax_scene";
   }
   if (
-    /\b(rewrite|hinglish|hindi|punchy|dramatic|viral|badlo|improve)\b.*\b(script|caption|captions|hook|hooks|dialogue|line|lines|text)\b/i.test(
-      lower
-    ) ||
-    /\b(caption|script|hook|dialogue)\b.*\b(hinglish|hindi|english|viral|punchy|rewrite|improve|change|badlo)\b/i.test(lower)
+    /\b(rewrite|hinglish|hindi|punchy|dramatic|viral|badlo|improve)\b/i.test(lower) &&
+    /\b(script|caption|captions|hook|hooks|dialogue|line|lines|text)\b/i.test(lower)
   ) {
     return "rewrite_captions";
   }
   if (
-    /\b(visual|visuals|image|images|photo|frames|scenes)\b.*\b(dubara|regen|re-render|rerender|refresh|naye|ultra|realistic|change)\b/i.test(
-      lower
-    ) ||
-    /\b(re-render|rerender|dubara)\b.*\b(visual|visuals|scene|scenes|image|images|frame|frames)\b/i.test(lower)
+    /\b(visual|visuals|image|images|photo|frames|scenes)\b/i.test(lower) &&
+    /\b(dubara|regen|re-render|rerender|refresh|naye|ultra|realistic|change|badlo|render)\b/i.test(lower)
   ) {
     return "reroll_all_visuals";
   }
