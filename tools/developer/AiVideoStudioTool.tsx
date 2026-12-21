@@ -95,6 +95,7 @@ export default function AiVideoStudioTool() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [imgTick, setImgTick] = useState(0);
 
   const totalDuration = useMemo(
     () => scenes.reduce((acc, s) => acc + Math.max(1, s.durationSec), 0),
@@ -113,6 +114,7 @@ export default function AiVideoStudioTool() {
     for (const s of scenes) {
       if (s.imageUrl && !imgCacheRef.current.has(s.imageUrl)) {
         const img = new Image();
+        img.onload = () => setImgTick((t) => t + 1);
         img.src = s.imageUrl;
         imgCacheRef.current.set(s.imageUrl, img);
       }
@@ -259,7 +261,7 @@ export default function AiVideoStudioTool() {
     return () => cancelAnimationFrame(raf);
   }, [isPlaying, isExporting, totalDuration, dims, scenes, bpm, resolveSceneAtTime]);
 
-  // Redraw immediately when scrubbing while paused
+  // Redraw immediately when scrubbing or when scene images decode while paused
   useEffect(() => {
     if (isPlaying || isExporting) return;
     timeCursorRef.current = currentTime;
@@ -280,7 +282,7 @@ export default function AiVideoStudioTool() {
       bpm,
       imgCache: imgCacheRef.current,
     });
-  }, [currentTime, isPlaying, isExporting, dims, scenes, bpm, resolveSceneAtTime]);
+  }, [currentTime, isPlaying, isExporting, dims, scenes, bpm, resolveSceneAtTime, imgTick]);
 
   const applyFormatSelection = (nextFormat: VideoFormat) => {
     setFormat(nextFormat);
@@ -336,7 +338,7 @@ export default function AiVideoStudioTool() {
       setCurrentTime(0);
       setIsPlaying(true);
 
-      setAgentStatus("Step 2/2: Rendering ultra-real scenes & neural AI voiceover (taking ~35-55s)...");
+      setAgentStatus("Step 2/2: Rendering AI visual scenes & neural voiceover live (shots pop in as ready)...");
 
       const [visualScenes, voicedScenes] = await Promise.all([
         activeStyle === "motion-minimal"
@@ -348,6 +350,11 @@ export default function AiVideoStudioTool() {
               width: targetDims.w,
               height: targetDims.h,
               onProgress: (msg) => setAgentStatus(msg),
+              onSceneReady: (idx, url) => {
+                setScenes((prev) =>
+                  prev.map((item, sIdx) => (sIdx === idx ? { ...item, imageUrl: url } : item))
+                );
+              },
             }),
         enrichScenesWithVoiceover(draftedScenes, activePrompt, (msg) => setAgentStatus(msg)),
       ]);
@@ -363,7 +370,7 @@ export default function AiVideoStudioTool() {
       const visualHits = mergedScenes.filter((s) => Boolean(s.imageUrl)).length;
       const voiceHits = mergedScenes.filter((s) => Boolean(s.voiceUrl)).length;
       setAgentStatus(
-        `Ready! ${mergedScenes.length} shots · ${visualHits} AI visuals · ${voiceHits} voiceover clips (${engineUsed}) — hit Export .WebM!`
+        `Ready! ${mergedScenes.length} shots · ${visualHits} scene visuals · ${voiceHits} voiceover clips (${engineUsed}) — hit Export .WebM!`
       );
     } finally {
       setAgentLoading(false);
@@ -1046,17 +1053,33 @@ export default function AiVideoStudioTool() {
                 <button
                   key={s.id}
                   onClick={() => setSelectedId(s.id)}
-                  className={`flex-shrink-0 px-3.5 py-2.5 rounded-xl border text-left transition-all min-w-[148px] ${
+                  className={`flex-shrink-0 px-3 py-2 rounded-xl border text-left transition-all min-w-[172px] flex items-center gap-2.5 ${
                     selectedScene.id === s.id
                       ? "border-cyan-400 bg-cyan-500/15"
                       : "border-white/10 glass hover:border-white/25"
                   }`}
                 >
-                  <div className="text-[10px] font-bold text-cyan-300 truncate max-w-[130px]">
-                    {s.badge || `SHOT ${idx + 1}`} · {s.durationSec}s
-                  </div>
-                  <div className="text-xs font-bold text-white truncate max-w-[130px]">
-                    {s.headline || "Untitled"}
+                  {s.imageUrl ? (
+                    <img
+                      src={s.imageUrl}
+                      alt={s.headline}
+                      className="w-9 h-12 rounded-lg object-cover shrink-0 border border-white/15"
+                    />
+                  ) : (
+                    <div className="w-9 h-12 rounded-lg shrink-0 bg-gradient-to-br from-slate-800 to-cyan-950/80 border border-white/10 flex items-center justify-center text-[9px] font-bold text-cyan-300/80">
+                      AI
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold text-cyan-300 truncate max-w-[116px]">
+                      {s.badge || `SHOT ${idx + 1}`} · {s.durationSec}s
+                    </div>
+                    <div className="text-xs font-bold text-white truncate max-w-[116px]">
+                      {s.headline || "Untitled"}
+                    </div>
+                    <div className="text-[9px] text-emerald-300/85 truncate max-w-[116px]">
+                      {s.imageUrl ? "Visual Ready" : "Synth Frame"}
+                    </div>
                   </div>
                 </button>
               ))}
