@@ -1,12 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
+  ArrowUpRight,
+  Bot,
   Captions,
   Check,
+  CheckCircle2,
   Copy,
   Download,
+  Home,
   ImagePlus,
   Pause,
   Play,
@@ -16,10 +21,16 @@ import {
   Trash2,
   Volume2,
   VolumeX,
-  Wand2,
+  Wrench,
 } from "lucide-react";
 import AdSlot from "@/components/AdSlot";
-import { askFreeChineseAi, ChatTurn, FreeAiModelId } from "@/lib/freeAiClient";
+import { ChatTurn } from "@/lib/freeAiClient";
+import {
+  AgentArtifact,
+  AgentStep,
+  AgentToolSuggestion,
+  runSuperAgent,
+} from "@/lib/superAgent";
 import {
   AspectKey,
   CinemaStyle,
@@ -34,7 +45,7 @@ import {
 import { ASPECT_MAP, drawSceneFrame } from "@/lib/videoCanvasRenderer";
 import { startAudioMixPlayback, type SynthController } from "@/lib/videoAudioSynth";
 
-type StudioMode = "auto" | "chat" | "code" | "image" | "video";
+type StudioMode = "agent" | "auto" | "chat" | "code" | "image" | "video";
 
 interface TextBlock {
   type: "text" | "code";
@@ -48,6 +59,9 @@ interface ChatMessage {
   kind: "text" | "image" | "video";
   content: string;
   thinking?: string;
+  steps?: AgentStep[];
+  artifacts?: AgentArtifact[];
+  suggestedTools?: AgentToolSuggestion[];
   imageUrl?: string;
   imagePrompt?: string;
   scenes?: VideoScene[];
@@ -65,6 +79,7 @@ interface AndroidBridge {
 }
 
 const MODE_PILLS: Array<{ id: StudioMode; label: string }> = [
+  { id: "agent", label: "AI Agent" },
   { id: "auto", label: "Auto" },
   { id: "chat", label: "Chat" },
   { id: "code", label: "Code" },
@@ -79,28 +94,28 @@ const STARTER_ACTIONS: Array<{
   mode: StudioMode;
 }> = [
   {
-    title: "Ask Anything",
-    subtitle: "Answers, Hinglish writing & deep reasoning",
-    prompt: "Explain how AI agents work in simple Hinglish with a real-life example",
-    mode: "auto",
+    title: "Dev Secrets & Security Pack",
+    subtitle: "1-tap 16-char strong password + 2 UUID v4 + SHA-256 hash",
+    prompt: "Generate a 16 char strong password, 2 UUID v4, and SHA-256 hash for darkshanu-api",
+    mode: "agent",
   },
   {
-    title: "Write & Debug Code",
-    subtitle: "Python, React, Next.js, SQL & scripts",
-    prompt: "Write a clean responsive React login card component using Tailwind CSS",
-    mode: "code",
-  },
-  {
-    title: "Create Studio Artwork",
-    subtitle: "Photoreal scenes, posters & logos",
-    prompt: "Create an ultra-detailed futuristic neon street in rain at midnight",
-    mode: "image",
+    title: "Website SEO & Launch Pack",
+    subtitle: "Meta title, OpenGraph tags, Google indexing slug & tips",
+    prompt: "Generate SEO meta tags and slug for Darkshanu Free AI Studio tools website",
+    mode: "agent",
   },
   {
     title: "Generate 1-Prompt Video",
     subtitle: "Ultra-real AI scenes + voiceover + .WebM export",
-    prompt: "Make a 15s ultra real cyberpunk samurai video with neon rain",
+    prompt: "ek futuristic neon city me bike race ki 15s ultra real video banao",
     mode: "video",
+  },
+  {
+    title: "Write Code & Hinglish Answers",
+    subtitle: "React/Python scripts, JSON fixing & step-by-step explanations",
+    prompt: "Write a clean responsive React login card component using Tailwind CSS",
+    mode: "code",
   },
 ];
 
@@ -115,53 +130,6 @@ function sanitizeEngineError(raw: unknown): string {
     return "Neural engine is temporarily busy. Please tap Retry or send again.";
   }
   return msg;
-}
-
-function detectIntent(prompt: string, selectedMode: StudioMode): Exclude<StudioMode, "auto"> {
-  if (selectedMode !== "auto") return selectedMode;
-  const p = prompt.toLowerCase();
-
-  if (
-    /\b(video|reel|reels|youtube\s+shorts?|shorts\s+video|trailer|animation\s+video|story\s+video|status\s+video)\b/.test(
-      p
-    ) ||
-    /\b(make|create|generate|banao|bana)\b.*\b(short|shorts|video|reel|clip)\b/i.test(p) ||
-    /(video\s*banao|reel\s*banao|short\s*banao|video\s*bana\s*do)/i.test(p)
-  ) {
-    return "video";
-  }
-
-  if (
-    /\b(draw|generate\s+an?\s+image|create\s+an?\s+image|make\s+an?\s+image|wallpaper|poster|logo|avatar|illustration|portrait|artwork|thumbnail)\b/.test(
-      p
-    ) ||
-    /(image\s*banao|photo\s*banao|tasveer|pic\s*banao)/i.test(p)
-  ) {
-    return "image";
-  }
-
-  if (
-    /\b(code|script|function|component|react|next\.?js|python|javascript|typescript|html|css|sql|bug|error|debug|api|algorithm|dsa|regex|program)\b/.test(
-      p
-    )
-  ) {
-    return "code";
-  }
-
-  return "chat";
-}
-
-function chooseTextEngine(prompt: string, intent: "chat" | "code"): FreeAiModelId {
-  if (intent === "code") return "qwen-coder";
-  const p = prompt.toLowerCase();
-  if (
-    /\b(solve|math|proof|calculate|equation|why|compare|strategy|plan|reason|step by step|analyze)\b/.test(
-      p
-    )
-  ) {
-    return "deepseek-reasoning";
-  }
-  return "deepseek";
 }
 
 function parseCodeBlocks(text: string): TextBlock[] {
@@ -313,7 +281,6 @@ function InlineVideoCard({
     [scenes]
   );
 
-  // Live synced voiceover + ducked soundtrack preview
   useEffect(() => {
     let cancelled = false;
 
@@ -394,7 +361,6 @@ function InlineVideoCard({
             imgCache: imgCacheRef.current,
           });
 
-          // Browser SpeechSynthesis fallback only if this scene has no pre-generated voiceUrl
           if (
             isPlaying &&
             soundOn &&
@@ -619,16 +585,19 @@ function InlineVideoCard({
 export default function UnifiedAppStudio() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [mode, setMode] = useState<StudioMode>("auto");
+  const [mode, setMode] = useState<StudioMode>("agent");
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("Thinking...");
+  const [liveSteps, setLiveSteps] = useState<AgentStep[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isApkMode, setIsApkMode] = useState(false);
 
   const endRef = useRef<HTMLDivElement | null>(null);
+  const bootQueryHandledRef = useRef(false);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, busy]);
+  }, [messages, busy, liveSteps]);
 
   const handleCopy = async (text: string, id: string) => {
     try {
@@ -650,205 +619,235 @@ export default function UnifiedAppStudio() {
     }
   };
 
-  const runPrompt = async (overridePrompt?: string, overrideMode?: StudioMode) => {
-    const promptText = (overridePrompt ?? input).trim();
-    if (!promptText || busy) return;
+  const runPrompt = useCallback(
+    async (overridePrompt?: string, overrideMode?: StudioMode) => {
+      const promptText = (overridePrompt ?? input).trim();
+      if (!promptText || busy) return;
 
-    const chosenMode = overrideMode ?? mode;
-    const intent = detectIntent(promptText, chosenMode);
+      const chosenMode = overrideMode ?? mode;
 
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      kind: "text",
-      content: promptText,
-      createdAt: Date.now(),
-    };
+      const userMsg: ChatMessage = {
+        id: `u-${Date.now()}`,
+        role: "user",
+        kind: "text",
+        content: promptText,
+        createdAt: Date.now(),
+      };
 
-    if (!overridePrompt) setInput("");
-    setMessages((prev) => [...prev, userMsg]);
-    setBusy(true);
+      if (!overridePrompt) setInput("");
+      setMessages((prev) => [...prev, userMsg]);
+      setBusy(true);
+      setLiveSteps([]);
 
-    try {
-      if (intent === "image") {
-        setBusyLabel("Creating ultra-detailed studio artwork...");
-        const isVertical = /\b(reel|short|wallpaper|story|portrait|9:16)\b/i.test(promptText);
-        const w = isVertical ? 576 : 1024;
-        const h = isVertical ? 1024 : 1024;
-        const seed = Math.floor(100000 + Math.random() * 899999);
-
-        const blob = await generateFreeStudioImageBlob({
-          prompt: promptText,
-          width: w,
-          height: h,
-          seed,
-        });
-        const objectUrl = URL.createObjectURL(blob);
-
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: "assistant",
-            kind: "image",
-            content: "Here is your generated artwork:",
-            imageUrl: objectUrl,
-            imagePrompt: promptText,
-            createdAt: Date.now(),
-          },
-        ]);
-      } else if (intent === "video") {
-        setBusyLabel("Directing cinema storyboard...");
-        const aspect: AspectKey = /\b(16:9|youtube|landscape|wide)\b/i.test(promptText)
-          ? "16:9"
-          : "9:16";
-        const mood: MoodPreset = /\b(warm|gold|sunset|motivational)\b/i.test(promptText)
-          ? "creator-warm"
-          : "cyber-neon";
-        const cinemaStyle: CinemaStyle = /\b(anime|donghua|3d)\b/i.test(promptText)
-          ? "donghua-anime"
-          : "seedance-photoreal";
-        const durMatch = promptText.match(/\b(\d{1,2})\s*(?:s|sec|second|seconds)\b/i);
-        const rawDur = durMatch ? parseInt(durMatch[1], 10) : 15;
-        const targetDurationSec: 15 | 30 | 45 = rawDur >= 40 ? 45 : rawDur >= 22 ? 30 : 15;
-
-        const storyboard = await generateStoryboardAuto({
-          prompt: promptText,
-          format: aspect === "16:9" ? "explainer" : "reels-shorts",
-          targetDurationSec,
-          mood,
-          cinemaStyle,
-        });
-
-        setBusyLabel("Rendering ultra-real AI cinema scenes & voiceover (taking ~35-55s)...");
-        const dims = ASPECT_MAP[aspect];
-        const [visualScenes, voicedScenes] = await Promise.all([
-          enrichScenesWithRealVisuals({
-            scenes: storyboard.scenes,
-            topicPrompt: promptText,
-            cinemaStyle,
-            width: dims.w,
-            height: dims.h,
-            onProgress: (msg) => setBusyLabel(msg),
-          }),
-          enrichScenesWithVoiceover(storyboard.scenes, promptText, (msg) => setBusyLabel(msg)),
-        ]);
-
-        const finalScenes: VideoScene[] = visualScenes.map((sc, i) => ({
-          ...sc,
-          voiceUrl: voicedScenes[i]?.voiceUrl ?? null,
-        }));
-
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a-${Date.now()}`,
-            role: "assistant",
-            kind: "video",
-            content: `Your ${aspect} ultra-real video with AI voiceover is ready:`,
-            scenes: finalScenes,
-            aspect,
-            mood,
-            createdAt: Date.now(),
-          },
-        ]);
-      } else {
-        setBusyLabel(intent === "code" ? "Writing code..." : "Thinking...");
-        const engineId = chooseTextEngine(promptText, intent);
+      try {
         const recentHistory: ChatTurn[] = messages
           .filter((m) => m.kind === "text" && !m.error)
-          .slice(-8)
+          .slice(-6)
           .map((m) => ({
             role: m.role,
             content: m.content,
           }));
 
-        const reply = await askFreeChineseAi({
-          model: engineId,
-          temperature: intent === "code" ? 0.35 : 0.65,
-          messages: [
-            {
-              role: "system",
-              content:
-                "You are Darkshanu AI, one unified intelligent assistant for everything (chat, code, reasoning, writing, Hinglish & Hindi). Be clear, direct, and helpful. Never reveal or mention underlying third-party models, APIs, or external provider names.",
-            },
-            ...recentHistory,
-            { role: "user", content: promptText },
-          ],
+        setBusyLabel(
+          chosenMode === "video"
+            ? "Directing ultra-real cinema storyboard..."
+            : chosenMode === "image"
+              ? "Creating ultra-detailed studio artwork..."
+              : "AI Agent executing workflow..."
+        );
+
+        const agentRes = await runSuperAgent({
+          prompt: promptText,
+          history: recentHistory,
+          forceVideo: chosenMode === "video",
+          forceImage: chosenMode === "image",
+          forceCode: chosenMode === "code",
+          onStepsUpdate: (nextSteps) => {
+            setLiveSteps(nextSteps);
+            const active = nextSteps.find((s) => s.status === "running");
+            if (active) setBusyLabel(`${active.toolName}: ${active.label}`);
+          },
         });
 
+        if (agentRes.shouldGenerateImage) {
+          const spec = agentRes.shouldGenerateImage;
+          setBusyLabel("Rendering ultra-detailed studio artwork...");
+          const seed = Math.floor(100000 + Math.random() * 899999);
+          const blob = await generateFreeStudioImageBlob({
+            prompt: spec.prompt,
+            width: spec.width,
+            height: spec.height,
+            seed,
+          });
+          const objectUrl = URL.createObjectURL(blob);
+
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant",
+              kind: "image",
+              content: "Here is your generated artwork:",
+              steps: agentRes.steps,
+              artifacts: agentRes.artifacts,
+              suggestedTools: agentRes.suggestedTools,
+              imageUrl: objectUrl,
+              imagePrompt: spec.prompt,
+              createdAt: Date.now(),
+            },
+          ]);
+        } else if (agentRes.shouldGenerateVideo) {
+          const vid = agentRes.shouldGenerateVideo;
+          setBusyLabel("Directing cinema storyboard...");
+          const storyboard = await generateStoryboardAuto({
+            prompt: vid.prompt,
+            format: vid.aspect === "16:9" ? "explainer" : "reels-shorts",
+            targetDurationSec: vid.targetDurationSec,
+            mood: vid.mood,
+            cinemaStyle: vid.cinemaStyle,
+          });
+
+          setBusyLabel("Rendering ultra-real AI cinema scenes & voiceover...");
+          const dims = ASPECT_MAP[vid.aspect];
+          const [visualScenes, voicedScenes] = await Promise.all([
+            enrichScenesWithRealVisuals({
+              scenes: storyboard.scenes,
+              topicPrompt: vid.prompt,
+              cinemaStyle: vid.cinemaStyle,
+              width: dims.w,
+              height: dims.h,
+              onProgress: (msg) => setBusyLabel(msg),
+            }),
+            enrichScenesWithVoiceover(storyboard.scenes, vid.prompt, (msg) => setBusyLabel(msg)),
+          ]);
+
+          const finalScenes: VideoScene[] = visualScenes.map((sc, i) => ({
+            ...sc,
+            voiceUrl: voicedScenes[i]?.voiceUrl ?? null,
+          }));
+
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant",
+              kind: "video",
+              content: `Your ${vid.aspect} ultra-real video with AI voiceover is ready:`,
+              steps: agentRes.steps,
+              artifacts: agentRes.artifacts,
+              suggestedTools: agentRes.suggestedTools,
+              scenes: finalScenes,
+              aspect: vid.aspect,
+              mood: vid.mood,
+              createdAt: Date.now(),
+            },
+          ]);
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant",
+              kind: "text",
+              content: agentRes.summary,
+              thinking: agentRes.thinking,
+              steps: agentRes.steps,
+              artifacts: agentRes.artifacts,
+              suggestedTools: agentRes.suggestedTools,
+              createdAt: Date.now(),
+            },
+          ]);
+        }
+      } catch (err) {
         setMessages((prev) => [
           ...prev,
           {
-            id: `a-${Date.now()}`,
+            id: `e-${Date.now()}`,
             role: "assistant",
             kind: "text",
-            content: reply.answer,
-            thinking: reply.thinking || undefined,
+            content: sanitizeEngineError(err),
+            error: true,
             createdAt: Date.now(),
           },
         ]);
+      } finally {
+        setLiveSteps([]);
+        setBusy(false);
       }
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e-${Date.now()}`,
-          role: "assistant",
-          kind: "text",
-          content: sanitizeEngineError(err),
-          error: true,
-          createdAt: Date.now(),
-        },
-      ]);
-    } finally {
-      setBusy(false);
+    },
+    [busy, input, messages, mode]
+  );
+
+  useEffect(() => {
+    if (bootQueryHandledRef.current || typeof window === "undefined") return;
+    bootQueryHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    setIsApkMode(params.get("apk") === "1");
+    const qPrompt = params.get("prompt");
+    const qMode = params.get("mode") as StudioMode | null;
+    if (qMode && MODE_PILLS.some((p) => p.id === qMode)) {
+      setMode(qMode);
     }
-  };
+    if (qPrompt) {
+      void runPrompt(qPrompt, qMode && MODE_PILLS.some((p) => p.id === qMode) ? qMode : "agent");
+    }
+  }, [runPrompt]);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#030712] text-slate-100 overflow-hidden">
       <header className="shrink-0 h-14 px-4 border-b border-white/10 bg-[#070b18]/90 backdrop-blur flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center shadow-md shadow-cyan-500/20">
-            <Sparkles className="w-4 h-4 text-white" />
+            <Bot className="w-4 h-4 text-white" />
           </div>
           <div>
             <div className="text-sm font-bold tracking-tight text-white leading-tight">
-              Darkshanu AI
+              Darkshanu AI Agent
             </div>
             <div className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-              <span>One AI · Free & Unlimited</span>
+              <span>30+ Tools · Voice &amp; Video · Free &amp; Unlimited</span>
             </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMessages([])}
-          disabled={messages.length === 0 || busy}
-          className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
-        >
-          {messages.length > 0 ? <Trash2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-          <span>New</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {!isApkMode && (
+            <Link
+              href="/"
+              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">All Tools</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setMessages([])}
+            disabled={messages.length === 0 || busy}
+            className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40"
+          >
+            {messages.length > 0 ? <Trash2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            <span>New</span>
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 overflow-y-auto px-3 sm:px-6 py-4">
         <div className="max-w-2xl mx-auto space-y-4">
           {messages.length === 0 ? (
-            <div className="pt-6 pb-4 space-y-6">
+            <div className="pt-5 pb-4 space-y-6">
               <div className="text-center space-y-2">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-semibold text-cyan-300">
-                  <Wand2 className="w-3 h-3" />
-                  <span>All-in-One Smart Assistant</span>
+                  <Sparkles className="w-3 h-3" />
+                  <span>Autonomous Multi-Tool AI Agent</span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                  One free AI for everything.
+                  Har kaam ek prompt me.
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-                  Chat, code, design artwork, or generate ultra-real videos with voiceover — automatically handled behind the scenes.
+                  Password/UUID/Hash, JSON fix, SEO tags, Coding, AI artwork, ya voiceover ke saath
+                  video — bas likho, Agent khud sahi tools chalata hai.
                 </p>
               </div>
 
@@ -876,7 +875,7 @@ export default function UnifiedAppStudio() {
                 className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
+                  className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm space-y-3 ${
                     m.role === "user"
                       ? "bg-gradient-to-br from-cyan-600 to-blue-600 text-white"
                       : m.error
@@ -885,14 +884,28 @@ export default function UnifiedAppStudio() {
                   }`}
                 >
                   {m.error && (
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-red-300 mb-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-red-300">
                       <AlertCircle className="w-3.5 h-3.5" />
                       <span>Temporary Issue</span>
                     </div>
                   )}
 
+                  {m.steps && m.steps.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {m.steps.map((s) => (
+                        <span
+                          key={s.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300"
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>{s.toolName}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {m.thinking && (
-                    <details className="mb-2.5 rounded-xl bg-black/30 border border-white/10 p-2.5 text-xs text-slate-300">
+                    <details className="rounded-xl bg-black/30 border border-white/10 p-2.5 text-xs text-slate-300">
                       <summary className="cursor-pointer font-semibold text-cyan-300">
                         View Reasoning Steps
                       </summary>
@@ -900,6 +913,71 @@ export default function UnifiedAppStudio() {
                         {m.thinking}
                       </p>
                     </details>
+                  )}
+
+                  {m.artifacts && m.artifacts.length > 0 && (
+                    <div className="space-y-2.5">
+                      {m.artifacts.map((art) => (
+                        <div
+                          key={art.id}
+                          className="rounded-xl bg-[#020617] border border-cyan-500/25 overflow-hidden"
+                        >
+                          <div className="px-3 py-1.5 border-b border-white/10 flex items-center justify-between text-[11px] text-cyan-300">
+                            <span className="font-bold truncate">
+                              [{art.badge}] {art.title}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(art.content, art.id)}
+                              className="flex items-center gap-1 text-slate-300 hover:text-white shrink-0 ml-2"
+                            >
+                              {copiedId === art.id ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+
+                          {art.kind === "keyvalue" && art.pairs ? (
+                            <div className="p-2.5 space-y-1.5">
+                              {art.pairs.map((kv, idx) => (
+                                <div
+                                  key={`${art.id}-kv-${idx}`}
+                                  className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-xs"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-[10px] text-slate-400 font-semibold">
+                                      {kv.label}
+                                    </div>
+                                    <div className="font-mono text-cyan-100 break-all">
+                                      {kv.value}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCopy(kv.value, `${art.id}-${idx}`)}
+                                    className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-semibold shrink-0"
+                                  >
+                                    {copiedId === `${art.id}-${idx}` ? "Copied" : "Copy"}
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <pre className="p-3 text-xs overflow-x-auto font-mono text-cyan-100">
+                              <code>{art.content}</code>
+                            </pre>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   )}
 
                   {m.kind === "text" && (
@@ -986,6 +1064,36 @@ export default function UnifiedAppStudio() {
                       />
                     </div>
                   )}
+
+                  {m.suggestedTools && m.suggestedTools.length > 0 && (
+                    <div className="pt-1 space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Open Specialized Tool
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {m.suggestedTools.map((tool) => (
+                          <Link
+                            key={tool.id}
+                            href={tool.href}
+                            className="p-2.5 rounded-xl bg-white/[0.04] hover:bg-cyan-500/15 border border-white/10 flex items-center justify-between gap-2 transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white truncate">
+                                {tool.name}
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate">
+                                {tool.category}
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-300 shrink-0">
+                              <Wrench className="w-3 h-3" />
+                              <ArrowUpRight className="w-3 h-3" />
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ))
@@ -993,9 +1101,29 @@ export default function UnifiedAppStudio() {
 
           {busy && (
             <div className="flex justify-start">
-              <div className="rounded-2xl px-4 py-3 bg-white/[0.04] border border-white/10 text-xs text-cyan-300 flex items-center gap-2">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>{busyLabel}</span>
+              <div className="rounded-2xl px-4 py-3 bg-white/[0.04] border border-white/10 text-xs text-cyan-300 space-y-2 max-w-[90%]">
+                <div className="flex items-center gap-2 font-semibold">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  <span>{busyLabel}</span>
+                </div>
+                {liveSteps.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {liveSteps.map((s) => (
+                      <span
+                        key={s.id}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          s.status === "done"
+                            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                            : s.status === "running"
+                              ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
+                              : "bg-white/5 border-white/10 text-slate-400"
+                        }`}
+                      >
+                        {s.status === "done" ? "✓" : s.status === "running" ? "▸" : "•"} {s.toolName}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1039,7 +1167,7 @@ export default function UnifiedAppStudio() {
                   void runPrompt();
                 }
               }}
-              placeholder="Ask anything, write code, create an image, or make a video..."
+              placeholder="Agent ko koi bhi kaam bol do (Password, SEO, JSON, Code, Image, Video)..."
               className="flex-1 bg-transparent resize-none px-2 py-1.5 text-sm text-white placeholder:text-slate-500 focus:outline-none max-h-32"
             />
             <button
