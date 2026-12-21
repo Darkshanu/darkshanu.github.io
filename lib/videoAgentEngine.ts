@@ -130,20 +130,13 @@ const HINGLISH_TOPIC_MAP: Record<string, string> = {
 };
 
 const IMAGE_SPACES = [
-  "https://evalstate-flux1-schnell.hf.space",
   "https://black-forest-labs-flux-1-schnell.hf.space",
-  "https://kingnish-realtime-flux.hf.space",
-  "https://multimodalart-flux-1-merged.hf.space",
-  "https://damarjati-flux-1-realismlora.hf.space",
-  "https://nihalgazi-flux-unlimited.hf.space",
+  "https://evalstate-flux1-schnell.hf.space",
 ];
 
 const KNOWN_SPACE_ENDPOINTS: Record<string, string> = {
-  "https://evalstate-flux1-schnell.hf.space": "/infer",
   "https://black-forest-labs-flux-1-schnell.hf.space": "/infer",
-  "https://kingnish-realtime-flux.hf.space": "/generate_image",
-  "https://multimodalart-flux-1-merged.hf.space": "/infer",
-  "https://damarjati-flux-1-realismlora.hf.space": "/run_lora",
+  "https://evalstate-flux1-schnell.hf.space": "/infer",
 };
 
 const HORDE_PHOTOREAL_ALLOWLIST = [
@@ -158,7 +151,6 @@ const HORDE_PHOTOREAL_ALLOWLIST = [
   "AlbedoBase XL 3.1",
   "AlbedoBase XL (SDXL)",
   "ICBINP XL",
-  "ICBINP - I Can't Believe It's Not Photography",
   "DreamShaper XL",
   "AbsoluteReality",
   "Deliberate",
@@ -476,6 +468,7 @@ export async function generateStoryboardAuto(
     const palette = MOOD_PALETTES[options.mood];
     const stamp = Date.now();
     const translatedBase = translateTopicWords(cleanTopicLabel(options.prompt));
+
     const scenes: VideoScene[] = parsed.slice(0, 6).map((item, idx) => {
       const colors = palette[idx % palette.length];
       return {
@@ -603,8 +596,9 @@ async function generateHordeSceneImageBlob(params: {
     await new Promise((r) => window.setTimeout(r, params.initialDelayMs));
   }
 
-  const w = align64(params.width >= params.height ? (params.width === params.height ? 512 : 640) : 448);
-  const h = align64(params.height > params.width ? 704 : params.width === params.height ? 512 : 448);
+  // Stay strictly <= 512x512 pixel area and steps=8 so anonymous free AI Horde requires 0 upfront kudos
+  const w = align64(params.width >= params.height ? (params.width === params.height ? 512 : 640) : 384);
+  const h = align64(params.height > params.width ? 640 : params.width === params.height ? 512 : 384);
   const deadline = Date.now() + params.timeoutMs;
 
   const postAsync = async () =>
@@ -613,19 +607,19 @@ async function generateHordeSceneImageBlob(params: {
       headers: {
         "Content-Type": "application/json",
         apikey: "0000000000",
-        "Client-Agent": "DarkshanuAI:3.0:https://darkshanu.github.io",
+        "Client-Agent": "DarkshanuAI:3.1:https://darkshanu.github.io",
       },
       body: JSON.stringify({
-        prompt: `${params.prompt} ### blurry, text, watermark, signature, logo, headshot portrait, cartoon, low quality, deformed, daytime sun`,
+        prompt: `${params.prompt} ### blurry, text, watermark, signature, logo, low quality, deformed`,
         nsfw: false,
         censor_nsfw: true,
         r2: true,
         params: {
           width: w,
           height: h,
-          steps: 14,
-          cfg_scale: 6.5,
-          sampler_name: "k_euler_a",
+          steps: 8,
+          cfg_scale: 6,
+          sampler_name: "k_euler",
           karras: false,
           n: 1,
         },
@@ -636,7 +630,7 @@ async function generateHordeSceneImageBlob(params: {
   try {
     let submitRes = await postAsync();
     if (submitRes.status === 429) {
-      await new Promise((r) => window.setTimeout(r, 1250));
+      await new Promise((r) => window.setTimeout(r, 1400));
       submitRes = await postAsync();
     }
     if (!submitRes.ok) return null;
@@ -914,9 +908,11 @@ export async function renderProceduralArtworkBlob(params: {
   width: number;
   height: number;
   seed?: number;
+  sceneIdx?: number;
 }): Promise<Blob> {
   const { width: w, height: h, cinemaStyle } = params;
-  const seed = params.seed ?? 1337;
+  const shotIndex = params.sceneIdx ?? 0;
+  const seed = (params.seed ?? 1337) + shotIndex * 97;
   const rand = (n: number) => {
     const x = Math.sin(seed * 9301 + n * 49297 + 233) * 10000;
     return x - Math.floor(x);
@@ -930,101 +926,190 @@ export async function renderProceduralArtworkBlob(params: {
     return new Blob([], { type: "image/png" });
   }
 
+  const p = params.prompt.toLowerCase();
+  const isNature = /\b(forest|jungle|tree|mountain|pahad|nature|lion|tiger|sher|morning|sunrise|temple)\b/i.test(p);
+  const isOcean = /\b(ocean|sea|samundar|water|beach|wave|rain|barish|storm)\b/i.test(p);
+  const isSpace = /\b(space|galaxy|planet|star|moon|chand|cosmos|universe|futuristic|sci-fi|ai tool)\b/i.test(p);
   const isWarm =
-    cinemaStyle === "donghua-anime" || /\b(sun|gold|warm|temple|sunset|fire|dragon)\b/i.test(params.prompt);
-  const isRacing = /\b(bike|motorcycle|superbike|car|hypercar|race|racing|speed)\b/i.test(params.prompt);
+    cinemaStyle === "donghua-anime" || /\b(sun|gold|warm|sunset|fire|dragon|aag|morning)\b/i.test(p);
+  const isRacing = /\b(bike|motorcycle|superbike|car|hypercar|race|racing|speed|tez)\b/i.test(p);
 
-  const topColor = isWarm ? "#1a0826" : "#030714";
-  const midColor = isWarm ? "#5c1649" : "#0c1c45";
-  const glowColor = isWarm ? "#f59e0b" : "#22d3ee";
-  const secGlow = isWarm ? "#ec4899" : "#d946ef";
+  // Distinct color palettes per topic + shot index so every shot looks visually different
+  const palettes = isNature
+    ? [
+        ["#071c1b", "#134e4a", "#f59e0b", "#34d399"],
+        ["#1a0f2e", "#581c87", "#fb923c", "#fde047"],
+        ["#091e26", "#1e3a5f", "#38bdf8", "#a7f3d0"],
+      ]
+    : isSpace
+      ? [
+          ["#030214", "#1e1b4b", "#38bdf8", "#c084fc"],
+          ["#09031f", "#3b0764", "#22d3ee", "#f472b6"],
+          ["#020617", "#0f172a", "#818cf8", "#34d399"],
+        ]
+      : isOcean
+        ? [
+            ["#020b18", "#0c2d48", "#38bdf8", "#2dd4bf"],
+            ["#070d24", "#1e3a8a", "#60a5fa", "#f472b6"],
+            ["#03191e", "#115e59", "#22d3ee", "#fde047"],
+          ]
+        : isWarm
+          ? [
+              ["#1a0826", "#5c1649", "#f59e0b", "#ec4899"],
+              ["#280909", "#7c2d12", "#facc15", "#ef4444"],
+              ["#120b29", "#4c1d95", "#fb923c", "#38bdf8"],
+            ]
+          : [
+              ["#030714", "#0c1c45", "#22d3ee", "#d946ef"],
+              ["#0a051d", "#2e1065", "#f472b6", "#38bdf8"],
+              ["#020d1a", "#064e3b", "#34d399", "#22d3ee"],
+            ];
+
+  const [topColor, midColor, glowColor, secGlow] = palettes[shotIndex % palettes.length];
 
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, topColor);
-  sky.addColorStop(0.56, midColor);
+  sky.addColorStop(0.55 + (shotIndex % 2) * 0.08, midColor);
   sky.addColorStop(1, "#020308");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  const horizonY = h * 0.62;
-  const sunX = w * (0.4 + rand(1) * 0.2);
-  const sunY = horizonY - h * 0.1;
-  const orbGrad = ctx.createRadialGradient(sunX, sunY, w * 0.03, sunX, sunY, w * 0.62);
+  const horizonY = h * (0.56 + (shotIndex % 3) * 0.05);
+  const orbX = w * (0.25 + ((shotIndex * 0.27 + rand(1) * 0.2) % 0.6));
+  const orbY = horizonY - h * (0.12 + (shotIndex % 2) * 0.09);
+  const orbGrad = ctx.createRadialGradient(orbX, orbY, w * 0.02, orbX, orbY, w * 0.58);
   orbGrad.addColorStop(0, "#ffffff");
-  orbGrad.addColorStop(0.15, glowColor);
+  orbGrad.addColorStop(0.14, glowColor);
   orbGrad.addColorStop(0.45, secGlow + "55");
   orbGrad.addColorStop(1, "transparent");
   ctx.fillStyle = orbGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Futuristic neon city skyscrapers & glowing windows
+  // Distant starfield / bokeh particles
   ctx.save();
-  let curX = -16;
-  for (let b = 0; b < 20 && curX < w + 16; b++) {
-    const bw = w * (0.055 + rand(b + 5) * 0.085);
-    const bh = h * (0.12 + rand(b + 40) * 0.3);
-    const bx = curX;
-    const by = horizonY - bh;
-    ctx.fillStyle = "#050916";
-    ctx.fillRect(bx, by, bw + 2, bh + 4);
-    ctx.strokeStyle = b % 2 === 0 ? glowColor + "66" : secGlow + "66";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(bx, by, bw + 2, bh);
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = i % 3 === 0 ? glowColor : "#ffffff";
+    ctx.globalAlpha = 0.25 + rand(i + 60) * 0.55;
+    const sx = rand(i * 3) * w;
+    const sy = rand(i * 7) * horizonY;
+    const sr = 0.8 + rand(i * 11) * 2.4;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
-    // Glowing tower windows
-    ctx.fillStyle = b % 3 === 0 ? glowColor + "55" : secGlow + "44";
-    for (let wy = by + 10; wy < horizonY - 10; wy += 12) {
-      if (rand(b * 31 + wy) > 0.48) {
-        ctx.fillRect(bx + 4, wy, Math.max(3, bw - 8), 3);
-      }
-    }
-    curX += bw * 0.88;
+  if (isSpace) {
+    // Glowing orbital planet & ring in sky
+    ctx.save();
+    const px = orbX;
+    const py = orbY;
+    const pr = Math.min(w, h) * (0.12 + (shotIndex % 2) * 0.04);
+    const pGrad = ctx.createRadialGradient(px - pr * 0.3, py - pr * 0.3, 4, px, py, pr);
+    pGrad.addColorStop(0, "#ffffff");
+    pGrad.addColorStop(0.35, glowColor);
+    pGrad.addColorStop(1, "#020617");
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = secGlow + "cc";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(px, py, pr * 1.9, pr * 0.36, -0.22 + shotIndex * 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // Wet highway asphalt reflection floor
+  if (isNature || isOcean) {
+    // Multi-layered mountain / island silhouettes
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.save();
+      ctx.fillStyle = layer === 0 ? midColor + "bb" : layer === 1 ? "#071022ee" : "#030712";
+      ctx.beginPath();
+      const baseLine = horizonY - (2 - layer) * h * 0.05;
+      ctx.moveTo(0, horizonY + 12);
+      const segments = 8 + layer * 3;
+      for (let s = 0; s <= segments; s++) {
+        const mx = (w / segments) * s;
+        const peak = rand(s * 17 + layer * 101 + shotIndex * 31) * h * (0.16 - layer * 0.035);
+        ctx.lineTo(mx, baseLine - peak);
+      }
+      ctx.lineTo(w, horizonY + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    // Futuristic neon skyscrapers with varied framing per shotIndex
+    ctx.save();
+    let curX = -16;
+    for (let b = 0; b < 18 && curX < w + 16; b++) {
+      const bw = w * (0.05 + rand(b + 5 + shotIndex) * 0.085);
+      const bh = h * (0.11 + rand(b + 40 + shotIndex * 7) * 0.28);
+      const bx = curX;
+      const by = horizonY - bh;
+      ctx.fillStyle = "#050916";
+      ctx.fillRect(bx, by, bw + 2, bh + 4);
+      ctx.strokeStyle = b % 2 === 0 ? glowColor + "66" : secGlow + "66";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, by, bw + 2, bh);
+
+      ctx.fillStyle = b % 3 === 0 ? glowColor + "66" : secGlow + "44";
+      for (let wy = by + 10; wy < horizonY - 10; wy += 12) {
+        if (rand(b * 31 + wy + shotIndex) > 0.48) {
+          ctx.fillRect(bx + 4, wy, Math.max(3, bw - 8), 3);
+        }
+      }
+      curX += bw * 0.88;
+    }
+    ctx.restore();
+  }
+
+  // Reflective water / mist / highway foreground
   const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-  groundGrad.addColorStop(0, "#090f24");
+  groundGrad.addColorStop(0, isOcean ? "#0b2942" : "#090f24");
   groundGrad.addColorStop(1, "#020308");
   ctx.fillStyle = groundGrad;
   ctx.fillRect(0, horizonY, w, h - horizonY);
 
-  ctx.strokeStyle = glowColor;
-  ctx.globalAlpha = 0.28;
-  ctx.lineWidth = 1.5;
-  for (let g = -6; g <= 6; g++) {
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5 + g * (w * 0.025), horizonY);
-    ctx.lineTo(w * 0.5 + g * (w * 0.26), h);
-    ctx.stroke();
-  }
+  if (isOcean || isNature) {
+    // Water / mist specular shimmer
+    ctx.save();
+    for (let r = 0; r < 24; r++) {
+      const ry = horizonY + (h - horizonY) * (r / 24);
+      const rw = w * (0.35 - (r / 24) * 0.16) * (0.6 + rand(r + 300) * 0.7);
+      ctx.fillStyle = r % 2 === 0 ? glowColor : secGlow;
+      ctx.globalAlpha = 0.25 - (r / 24) * 0.16;
+      ctx.fillRect(orbX - rw / 2, ry, rw, 2 + rand(r + 330) * 2.5);
+    }
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.strokeStyle = glowColor;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.5;
+    for (let g = -6; g <= 6; g++) {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 + g * (w * 0.025), horizonY);
+      ctx.lineTo(w * 0.5 + g * (w * 0.26), h);
+      ctx.stroke();
+    }
 
-  // Dynamic headlight/taillight speed trails when racing/velocity subject detected
-  const laneCount = isRacing ? 18 : 10;
-  for (let t = 0; t < laneCount; t++) {
-    const laneOffset = (rand(t + 200) - 0.5) * w * 0.72;
-    ctx.strokeStyle = t % 2 === 0 ? glowColor : secGlow;
-    ctx.globalAlpha = 0.45 + rand(t + 250) * 0.45;
-    ctx.lineWidth = 2 + rand(t + 280) * 3.5;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5 + laneOffset * 0.12, horizonY + 6);
-    ctx.lineTo(w * 0.5 + laneOffset * 1.45, h - 8);
-    ctx.stroke();
+    const laneCount = isRacing ? 18 : 10;
+    for (let t = 0; t < laneCount; t++) {
+      const laneOffset = (rand(t + 200 + shotIndex) - 0.5) * w * 0.72;
+      ctx.strokeStyle = t % 2 === 0 ? glowColor : secGlow;
+      ctx.globalAlpha = 0.45 + rand(t + 250) * 0.45;
+      ctx.lineWidth = 2 + rand(t + 280) * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 + laneOffset * 0.12, horizonY + 6);
+      ctx.lineTo(w * 0.5 + laneOffset * 1.45, h - 8);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-
-  if (isRacing) {
-    // Sleek cyber-superbike dual-headlight flare & rim silhouette
-    const bikeX = w * (0.44 + rand(501) * 0.12);
-    const bikeY = h * 0.74;
-    const headGlow = ctx.createRadialGradient(bikeX, bikeY, 2, bikeX, bikeY, w * 0.22);
-    headGlow.addColorStop(0, "#ffffff");
-    headGlow.addColorStop(0.2, "#38bdf8cc");
-    headGlow.addColorStop(0.55, "#ec489944");
-    headGlow.addColorStop(1, "transparent");
-    ctx.globalAlpha = 0.9;
-    ctx.fillStyle = headGlow;
-    ctx.fillRect(bikeX - w * 0.25, bikeY - w * 0.25, w * 0.5, w * 0.5);
-  }
-  ctx.restore();
 
   return await new Promise<Blob>((resolve) => {
     canvas.toBlob((blob) => resolve(blob || new Blob([], { type: "image/png" })), "image/png");
@@ -1032,8 +1117,8 @@ export async function renderProceduralArtworkBlob(params: {
 }
 
 /**
- * Generates custom prompt-matched AI cinema artwork for EVERY scene across 6 FLUX Spaces + AI Horde,
- * with clean mood-matched procedural synth cityscape fallback (never noisy daytime stock mismatches).
+ * Generates custom prompt-matched AI cinema artwork for EVERY scene across verified working FLUX Spaces
+ * & 0-kudos AI Horde GPUs, calling onSceneReady progressively as each shot completes.
  */
 export async function enrichScenesWithRealVisuals(params: {
   scenes: VideoScene[];
@@ -1042,8 +1127,9 @@ export async function enrichScenesWithRealVisuals(params: {
   width: number;
   height: number;
   onProgress?: (msg: string) => void;
+  onSceneReady?: (idx: number, imageUrl: string) => void;
 }): Promise<VideoScene[]> {
-  const { scenes, topicPrompt, cinemaStyle, width, height, onProgress } = params;
+  const { scenes, topicPrompt, cinemaStyle, width, height, onProgress, onSceneReady } = params;
   if (cinemaStyle === "motion-minimal") return scenes;
 
   const activeModels = await fetchActiveHordeModels(cinemaStyle);
@@ -1055,7 +1141,7 @@ export async function enrichScenesWithRealVisuals(params: {
 
   let doneCount = 0;
 
-  const generatedBlobs = await Promise.all(
+  return Promise.all(
     scenes.map(async (scene, idx) => {
       const fullPrompt = `${scene.visualPrompt}, ${translatedTopic}, ${suffix}`.slice(0, 420);
       const rotatedModels = [
@@ -1064,9 +1150,13 @@ export async function enrichScenesWithRealVisuals(params: {
       ];
 
       const primaryBase = IMAGE_SPACES[idx % IMAGE_SPACES.length];
-      const backupBase = IMAGE_SPACES[(idx + 2) % IMAGE_SPACES.length];
+      const backupBase = IMAGE_SPACES[(idx + 1) % IMAGE_SPACES.length];
+      const batchDelayMs = Math.floor(idx / 2) * 1800;
 
       const trySpacesSequentially = async (): Promise<Blob | null> => {
+        if (batchDelayMs > 0) {
+          await new Promise((r) => window.setTimeout(r, batchDelayMs));
+        }
         const first = await callSingleFluxSpace({
           base: primaryBase,
           prompt: fullPrompt,
@@ -1095,40 +1185,40 @@ export async function enrichScenesWithRealVisuals(params: {
         width,
         height,
         models: rotatedModels,
-        timeoutMs: 36000,
-        initialDelayMs: idx * 600,
+        timeoutMs: 30000,
+        initialDelayMs: idx * 700,
       });
 
       const spacePromise = trySpacesSequentially();
-      const winner = await Promise.race([
+      const aiBlob = await Promise.race([
         spacePromise.then((b) => (b ? b : hordePromise)),
         hordePromise.then((b) => (b ? b : spacePromise)),
       ]);
 
-      doneCount += 1;
-      onProgress?.(`Rendered AI cinema scene (${doneCount}/${scenes.length})...`);
-      return winner;
-    })
-  );
-
-  return Promise.all(
-    scenes.map(async (scene, idx) => {
-      const aiBlob = generatedBlobs[idx];
+      let finalUrl: string | null = null;
       if (aiBlob) {
-        return { ...scene, imageUrl: URL.createObjectURL(aiBlob) };
+        finalUrl = URL.createObjectURL(aiBlob);
+      } else {
+        const fallbackBlob = await renderProceduralArtworkBlob({
+          prompt: `${topicPrompt} ${scene.visualPrompt}`,
+          cinemaStyle,
+          width,
+          height,
+          seed: Date.now() + idx * 29,
+          sceneIdx: idx,
+        });
+        if (fallbackBlob.size > 0) {
+          finalUrl = URL.createObjectURL(fallbackBlob);
+        }
       }
 
-      const fallbackBlob = await renderProceduralArtworkBlob({
-        prompt: `${topicPrompt} ${scene.visualPrompt}`,
-        cinemaStyle,
-        width,
-        height,
-        seed: Date.now() + idx * 17,
-      });
-      return {
-        ...scene,
-        imageUrl: fallbackBlob.size > 0 ? URL.createObjectURL(fallbackBlob) : null,
-      };
+      doneCount += 1;
+      onProgress?.(`Rendered AI scene (${doneCount}/${scenes.length})...`);
+      if (finalUrl) {
+        onSceneReady?.(idx, finalUrl);
+      }
+
+      return { ...scene, imageUrl: finalUrl };
     })
   );
 }
@@ -1148,16 +1238,20 @@ export async function fetchSceneVisualBlobUrl(params: {
   const w = params.width >= params.height ? (params.width === params.height ? 768 : 960) : 576;
   const h = params.height > params.width ? 1024 : params.width === params.height ? 768 : 544;
   const prompt = `${translateTopicWords(params.visualPrompt) || params.visualPrompt}, ${buildStyleSuffix(params.cinemaStyle)}`;
+  const startIdx = (params.seed ?? 0) % IMAGE_SPACES.length;
 
-  const fluxBlob = await callSingleFluxSpace({
-    base: IMAGE_SPACES[(params.seed ?? 0) % IMAGE_SPACES.length],
-    prompt,
-    w,
-    h,
-    seed: params.seed ?? Math.floor(Math.random() * 99999),
-    timeoutMs: 24000,
-  });
-  if (fluxBlob) return URL.createObjectURL(fluxBlob);
+  for (let attempt = 0; attempt < IMAGE_SPACES.length; attempt++) {
+    const spaceUrl = IMAGE_SPACES[(startIdx + attempt) % IMAGE_SPACES.length];
+    const fluxBlob = await callSingleFluxSpace({
+      base: spaceUrl,
+      prompt,
+      w,
+      h,
+      seed: (params.seed ?? Math.floor(Math.random() * 99999)) + attempt * 71,
+      timeoutMs: 22000,
+    });
+    if (fluxBlob) return URL.createObjectURL(fluxBlob);
+  }
 
   const models = await fetchActiveHordeModels(params.cinemaStyle);
   const hordeBlob = await generateHordeSceneImageBlob({
@@ -1165,7 +1259,7 @@ export async function fetchSceneVisualBlobUrl(params: {
     width: params.width,
     height: params.height,
     models: models.slice(0, 4),
-    timeoutMs: 32000,
+    timeoutMs: 28000,
   });
   if (hordeBlob) return URL.createObjectURL(hordeBlob);
 
@@ -1180,7 +1274,7 @@ export async function fetchSceneVisualBlobUrl(params: {
 }
 
 /**
- * Generates ultra-detailed AI artwork via FLUX Spaces & active AI Horde GPUs.
+ * Generates ultra-detailed AI artwork via verified FLUX Spaces & 0-kudos AI Horde GPUs.
  */
 export async function generateFreeStudioImageBlob(params: {
   prompt: string;
@@ -1200,16 +1294,24 @@ export async function generateFreeStudioImageBlob(params: {
     width: params.width,
     height: params.height,
     models: models.slice(0, 4),
-    timeoutMs: 32000,
+    timeoutMs: 28000,
   });
-  const fluxPromise = callSingleFluxSpace({
-    base: IMAGE_SPACES[(params.seed ?? 0) % IMAGE_SPACES.length],
-    prompt: fullPrompt,
-    w: fluxW,
-    h: fluxH,
-    seed: params.seed ?? Math.floor(Math.random() * 999999),
-    timeoutMs: 24000,
-  });
+
+  const startIdx = (params.seed ?? 0) % IMAGE_SPACES.length;
+  const fluxPromise = (async () => {
+    for (let i = 0; i < IMAGE_SPACES.length; i++) {
+      const b = await callSingleFluxSpace({
+        base: IMAGE_SPACES[(startIdx + i) % IMAGE_SPACES.length],
+        prompt: fullPrompt,
+        w: fluxW,
+        h: fluxH,
+        seed: (params.seed ?? Math.floor(Math.random() * 999999)) + i * 37,
+        timeoutMs: 22000,
+      });
+      if (b) return b;
+    }
+    return null;
+  })();
 
   const winner = await Promise.race([
     fluxPromise.then((b) => (b ? b : hordePromise)),
