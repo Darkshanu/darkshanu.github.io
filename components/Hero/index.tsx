@@ -95,6 +95,15 @@ export default function Hero() {
           {/* Flagship Action Buttons */}
           <div className="flex flex-wrap gap-3">
             <Link
+              href="/studio/"
+              className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 hover:brightness-110 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-blue-500/20 transition-all"
+              data-hoverable
+            >
+              <Bot className="w-4 h-4" />
+              AI Agent
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
               href={FLAGSHIP_VIDEO_TOOL_HREF}
               className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:brightness-110 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all"
               data-hoverable
