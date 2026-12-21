@@ -14,6 +14,7 @@ import AiDirectory from "@/components/sections/AiDirectory";
 import FaqSection from "@/components/sections/FaqSection";
 import Footer from "@/components/Footer";
 import Background from "@/components/Background";
+import AgentFloatingWidget from "@/components/AgentFloatingWidget";
 
 const CustomCursor = dynamic(() => import("@/components/Cursor"), {
   ssr: false,
@@ -37,6 +38,7 @@ export default function HomeShell() {
           <FaqSection />
         </main>
         <Footer />
+        <AgentFloatingWidget />
       </SmoothScrollProvider>
     </MouseProvider>
   );
