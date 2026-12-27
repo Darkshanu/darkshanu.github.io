@@ -27,7 +27,8 @@ interface GradioFilePayload {
   url: string;
   orig_name: string;
   mime_type: string;
-  meta: { _type: "gradio_file" };
+  is_stream: boolean;
+  meta: { _type: "gradio.FileData" };
 }
 
 function resolveWanDimensions(aspect: Wan2AspectKey): { width: number; height: number } {
@@ -78,7 +79,8 @@ async function uploadGradioImage(
     url: `${baseUrl}/gradio_api/file=${firstPath}`,
     orig_name: `wan2-keyframe.${ext}`,
     mime_type: blob.type || "image/jpeg",
-    meta: { _type: "gradio_file" },
+    is_stream: false,
+    meta: { _type: "gradio.FileData" },
   };
 }
 
