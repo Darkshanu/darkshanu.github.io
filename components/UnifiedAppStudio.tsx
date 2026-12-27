@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Film,
   Home,
   ImagePlus,
   Pause,
@@ -44,8 +45,9 @@ import {
 } from "@/lib/videoAgentEngine";
 import { ASPECT_MAP, drawSceneFrame } from "@/lib/videoCanvasRenderer";
 import { startAudioMixPlayback, type SynthController } from "@/lib/videoAudioSynth";
+import { generateWan22Video } from "@/lib/wan2VideoEngine";
 
-type StudioMode = "agent" | "auto" | "chat" | "code" | "image" | "video";
+type StudioMode = "agent" | "auto" | "chat" | "code" | "image" | "video" | "wan2";
 
 interface TextBlock {
   type: "text" | "code";
@@ -56,7 +58,7 @@ interface TextBlock {
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
-  kind: "text" | "image" | "video";
+  kind: "text" | "image" | "video" | "wan2";
   content: string;
   thinking?: string;
   steps?: AgentStep[];
@@ -64,6 +66,10 @@ interface ChatMessage {
   suggestedTools?: AgentToolSuggestion[];
   imageUrl?: string;
   imagePrompt?: string;
+  videoUrl?: string;
+  videoBlob?: Blob;
+  videoEngine?: string;
+  seedImageUrl?: string;
   scenes?: VideoScene[];
   aspect?: AspectKey;
   mood?: MoodPreset;
@@ -85,6 +91,7 @@ const MODE_PILLS: Array<{ id: StudioMode; label: string }> = [
   { id: "code", label: "Code" },
   { id: "image", label: "Image" },
   { id: "video", label: "Video" },
+  { id: "wan2", label: "Wan 2.2" },
 ];
 
 const STARTER_ACTIONS: Array<{
@@ -110,6 +117,12 @@ const STARTER_ACTIONS: Array<{
     subtitle: "Ultra-real AI scenes + voiceover + .WebM export",
     prompt: "ek futuristic neon city me bike race ki 15s ultra real video banao",
     mode: "video",
+  },
+  {
+    title: "Wan 2.2 Real AI Video",
+    subtitle: "Direct neural motion video (.MP4) — zero watermark",
+    prompt: "A futuristic cyberpunk samurai walking through neon rain in neo-Tokyo, smooth cinematic camera",
+    mode: "wan2",
   },
   {
     title: "Write Code & Hinglish Answers",
@@ -640,6 +653,43 @@ export default function UnifiedAppStudio() {
       setLiveSteps([]);
 
       try {
+        if (chosenMode === "wan2") {
+          const isLandscape = /\b(16:9|landscape|youtube|widescreen|wide)\b/i.test(promptText);
+          const isSquare = /\b(1:1|square|promo)\b/i.test(promptText);
+          const wanAspect: AspectKey = isLandscape ? "16:9" : isSquare ? "1:1" : "9:16";
+          const wanDims = ASPECT_MAP[wanAspect];
+
+          setBusyLabel("Connecting to Wan 2.2 real AI video engine...");
+          const wanRes = await generateWan22Video({
+            prompt: promptText,
+            aspect: wanAspect,
+            fallbackImageGenerator: () =>
+              generateFreeStudioImageBlob({
+                prompt: promptText,
+                width: wanDims.w,
+                height: wanDims.h,
+              }),
+            onStatus: (msg) => setBusyLabel(msg),
+          });
+
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant",
+              kind: "wan2",
+              content: `Your real AI motion video (.MP4) is ready via ${wanRes.engine}:`,
+              videoUrl: wanRes.videoUrl,
+              videoBlob: wanRes.blob,
+              videoEngine: wanRes.engine,
+              seedImageUrl: wanRes.seedImageUrl,
+              aspect: wanAspect,
+              createdAt: Date.now(),
+            },
+          ]);
+          return;
+        }
+
         const recentHistory: ChatTurn[] = messages
           .filter((m) => m.kind === "text" && !m.error)
           .slice(-6)
@@ -1062,6 +1112,45 @@ export default function UnifiedAppStudio() {
                         aspect={m.aspect || "9:16"}
                         mood={m.mood || "cyber-neon"}
                       />
+                    </div>
+                  )}
+
+                  {m.kind === "wan2" && m.videoUrl && (
+                    <div className="space-y-2.5">
+                      <p className="text-xs text-slate-300">{m.content}</p>
+                      <div className="rounded-2xl border border-fuchsia-400/30 bg-black/55 p-3 space-y-2.5">
+                        <div className="flex justify-center">
+                          <video
+                            src={m.videoUrl}
+                            controls
+                            autoPlay
+                            loop
+                            playsInline
+                            className="max-h-[340px] w-auto rounded-xl border border-white/10 bg-black"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                          <span className="inline-flex items-center gap-1.5 text-fuchsia-300 font-semibold">
+                            <Film className="w-3.5 h-3.5" />
+                            <span>{m.videoEngine || "Wan 2.2"}</span>
+                          </span>
+                          {m.videoBlob && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void triggerBlobDownload(
+                                  m.videoBlob!,
+                                  `darkshanu-wan2-${Date.now()}.mp4`
+                                )
+                              }
+                              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-cyan-500 hover:brightness-110 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Download .MP4</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   )}
 
