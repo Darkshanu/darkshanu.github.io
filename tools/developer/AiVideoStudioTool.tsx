@@ -21,6 +21,8 @@ import {
   Bot,
   Check,
   Send,
+  Film,
+  X,
 } from "lucide-react";
 import { APK_DOWNLOAD_URL } from "@/lib/siteConfig";
 import {
@@ -35,10 +37,15 @@ import {
   enrichScenesWithRealVisuals,
   enrichScenesWithVoiceover,
   fetchSceneVisualBlobUrl,
+  generateFreeStudioImageBlob,
   generateSrtSubtitles,
   generateStoryboardAuto,
   generateStoryboardFromPrompt,
 } from "@/lib/videoAgentEngine";
+import {
+  generateWan22Video,
+  type Wan2VideoResult,
+} from "@/lib/wan2VideoEngine";
 import {
   VIDEO_AGENT_QUICK_MISSIONS,
   VideoDirectorStep,
@@ -96,6 +103,27 @@ export default function AiVideoStudioTool() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [imgTick, setImgTick] = useState(0);
+
+  // Wan 2.2 real AI video (T2V / I2V .MP4) state
+  const [wanBusy, setWanBusy] = useState(false);
+  const [wanStatus, setWanStatus] = useState<string | null>(null);
+  const [wanError, setWanError] = useState<string | null>(null);
+  const [wanResult, setWanResult] = useState<Wan2VideoResult | null>(null);
+  const [wanSourceBlob, setWanSourceBlob] = useState<Blob | null>(null);
+  const [wanSourceName, setWanSourceName] = useState<string | null>(null);
+  const wanResultRef = useRef<Wan2VideoResult | null>(null);
+
+  useEffect(() => {
+    wanResultRef.current = wanResult;
+  }, [wanResult]);
+
+  useEffect(() => {
+    return () => {
+      const prev = wanResultRef.current;
+      if (prev?.videoUrl) URL.revokeObjectURL(prev.videoUrl);
+      if (prev?.seedImageUrl) URL.revokeObjectURL(prev.seedImageUrl);
+    };
+  }, []);
 
   const totalDuration = useMemo(
     () => scenes.reduce((acc, s) => acc + Math.max(1, s.durationSec), 0),
@@ -507,6 +535,91 @@ export default function AiVideoStudioTool() {
     updateScene(sceneId, { imageUrl: url });
   };
 
+  const handleWanSourceUpload = (file: File | null) => {
+    if (!file) return;
+    setWanSourceBlob(file);
+    setWanSourceName(file.name);
+    setWanError(null);
+  };
+
+  const runWan2Generation = async (override?: {
+    prompt?: string;
+    imageBlob?: Blob | null;
+    sourceLabel?: string;
+  }) => {
+    const activePrompt = (override?.prompt ?? agentPrompt).trim();
+    if (!activePrompt || wanBusy) return;
+
+    const activeImage = override?.imageBlob !== undefined ? override.imageBlob : wanSourceBlob;
+    const targetDims = ASPECT_MAP[aspect];
+
+    setWanBusy(true);
+    setWanError(null);
+    setWanStatus(
+      activeImage
+        ? `Preparing ${override?.sourceLabel || wanSourceName || "image"} for Wan 2.2 14B Lightning (I2V)...`
+        : "Connecting to Wan 2.2 TI2V-5B (T2V)..."
+    );
+
+    try {
+      const result = await generateWan22Video({
+        prompt: activePrompt,
+        aspect,
+        imageBlob: activeImage,
+        fallbackImageGenerator: () =>
+          generateFreeStudioImageBlob({
+            prompt: activePrompt,
+            width: targetDims.w,
+            height: targetDims.h,
+          }),
+        onStatus: (msg) => setWanStatus(msg),
+      });
+
+      setWanResult((prev) => {
+        if (prev?.videoUrl) URL.revokeObjectURL(prev.videoUrl);
+        if (prev?.seedImageUrl) URL.revokeObjectURL(prev.seedImageUrl);
+        return result;
+      });
+      setWanStatus(`Ready via ${result.engine} — ${(result.blob.size / 1024).toFixed(0)} KB .MP4!`);
+    } catch (err) {
+      setWanError(
+        err instanceof Error
+          ? err.message
+          : "Wan 2.2 ZeroGPU workers are busy right now. Please retry in a moment."
+      );
+      setWanStatus(null);
+    } finally {
+      setWanBusy(false);
+    }
+  };
+
+  const animateSelectedShotWithWan2 = async () => {
+    if (!selectedScene || wanBusy) return;
+    const shotPrompt = (selectedScene.visualPrompt || selectedScene.headline || agentPrompt).trim();
+    let shotBlob: Blob | null = null;
+    if (selectedScene.imageUrl) {
+      try {
+        const res = await fetch(selectedScene.imageUrl);
+        if (res.ok) shotBlob = await res.blob();
+      } catch {
+        shotBlob = null;
+      }
+    }
+    await runWan2Generation({
+      prompt: shotPrompt,
+      imageBlob: shotBlob,
+      sourceLabel: selectedScene.badge,
+    });
+  };
+
+  const downloadWan2Mp4 = () => {
+    if (!wanResult) return;
+    const a = document.createElement("a");
+    a.href = wanResult.videoUrl;
+    a.download = "darkshanu-wan2-video.mp4";
+    a.click();
+  };
+
   const downloadSrtFile = () => {
     const srt = generateSrtSubtitles(scenes);
     const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
@@ -788,6 +901,133 @@ export default function AiVideoStudioTool() {
             <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" /> {agentStatus}
           </div>
         )}
+
+        {/* Wan 2.2 Real AI Motion Video (.MP4) Generator */}
+        <div className="pt-3 border-t border-white/10 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-fuchsia-300">
+                <Film className="w-3.5 h-3.5" />
+                Wan 2.2 Real AI Video (.MP4)
+              </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30">
+                TI2V-5B T2V · 14B Lightning I2V
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="px-2.5 py-1.5 rounded-xl glass hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-cyan-200 inline-flex items-center gap-1.5 cursor-pointer">
+                <ImagePlus className="w-3.5 h-3.5" />
+                <span>{wanSourceName ? "Change I2V Image" : "Optional I2V Image"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleWanSourceUpload(e.target.files?.[0] || null)}
+                />
+              </label>
+
+              {wanSourceName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWanSourceBlob(null);
+                    setWanSourceName(null);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-red-500/20 text-[10px] font-semibold text-white/80 inline-flex items-center gap-1"
+                  title="Clear I2V source image"
+                >
+                  <span className="max-w-[110px] truncate">{wanSourceName}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void runWan2Generation()}
+                disabled={wanBusy || !agentPrompt.trim()}
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-cyan-500 hover:brightness-110 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow shadow-fuchsia-500/20"
+              >
+                {wanBusy ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Film className="w-3.5 h-3.5" />
+                )}
+                <span>{wanBusy ? "Generating .MP4..." : wanSourceBlob ? "Animate I2V (.MP4)" : "Generate Wan 2.2 (.MP4)"}</span>
+              </button>
+            </div>
+          </div>
+
+          {wanStatus && (
+            <div className="text-[11px] text-fuchsia-200 flex items-center gap-1.5">
+              {wanBusy ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin flex-shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+              )}
+              <span>{wanStatus}</span>
+            </div>
+          )}
+
+          {wanError && (
+            <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/25 rounded-xl px-3 py-2">
+              {wanError}
+            </div>
+          )}
+
+          {wanResult && (
+            <div className="rounded-2xl bg-black/55 border border-fuchsia-400/30 p-3 flex flex-col sm:flex-row gap-3 items-center">
+              <video
+                src={wanResult.videoUrl}
+                controls
+                autoPlay
+                loop
+                playsInline
+                className="max-h-[260px] w-auto rounded-xl border border-white/10 bg-black"
+              />
+              <div className="flex-1 min-w-0 space-y-2.5 text-center sm:text-left">
+                <div className="text-xs font-extrabold text-white">{wanResult.engine}</div>
+                <p className="text-[11px] text-white/60">
+                  Real neural motion clip ({(wanResult.blob.size / 1024).toFixed(0)} KB · {wanResult.mimeType}) generated with zero watermark.
+                </p>
+                {wanResult.seedImageUrl && (
+                  <div className="flex items-center justify-center sm:justify-start gap-2">
+                    <img
+                      src={wanResult.seedImageUrl}
+                      alt="Wan 2.2 seed keyframe"
+                      className="w-10 h-10 rounded-lg object-cover border border-white/15"
+                    />
+                    <span className="text-[10px] text-white/50">Auto-generated keyframe used for I2V</span>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadWan2Mp4}
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-cyan-500 hover:brightness-110 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download .MP4
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWanResult((prev) => {
+                        if (prev?.videoUrl) URL.revokeObjectURL(prev.videoUrl);
+                        if (prev?.seedImageUrl) URL.revokeObjectURL(prev.seedImageUrl);
+                        return null;
+                      });
+                      setWanStatus(null);
+                    }}
+                    className="px-3 py-2 rounded-xl glass hover:bg-white/10 text-xs font-semibold text-white/75"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 2. Autonomous AI Video Director Copilot */}
@@ -1091,7 +1331,20 @@ export default function AiVideoStudioTool() {
             <div className="glass p-5 rounded-2xl border border-white/10 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-white">Edit Selected Shot</h3>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void animateSelectedShotWithWan2()}
+                    disabled={wanBusy}
+                    className="text-xs px-3 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-200 hover:bg-fuchsia-500/30 border border-fuchsia-400/30 font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {wanBusy ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Film className="w-3.5 h-3.5" />
+                    )}
+                    {wanBusy ? "Animating..." : "Wan 2.2 .MP4"}
+                  </button>
                   <button
                     onClick={rerollSelectedVisual}
                     disabled={rerollingShotId === selectedScene.id}
