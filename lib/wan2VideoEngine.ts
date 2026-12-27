@@ -18,6 +18,10 @@ export interface Wan2GenerateOptions {
 
 const WAN2_OPENKING_SPACE = "https://openking-wan2-video-generation.hf.space";
 const WAN2_AOTI_I2V_SPACE = "https://zerogpu-aoti-wan2-2-fp8da-aoti-faster.hf.space";
+const WAN2_PRITHIV_I2V_SPACE = "https://prithivmlmods-wan2-2-fast.hf.space";
+
+const FRIENDLY_BUSY_ERROR =
+  "Free public ZeroGPU workers are currently busy or daily anonymous GPU quota is reached on this network. Please retry shortly, switch Wi-Fi/network, or use the 30fps Multi-Shot Studio.";
 
 const DEFAULT_NEGATIVE_PROMPT =
   "low quality, blurry, worst quality, distorted anatomy, static frame, watermark, text artifact, flickering, overexposed";
@@ -97,6 +101,14 @@ function extractVideoUrlFromGradioOutput(baseUrl: string, payload: unknown): str
       if (typeof vid.path === "string" && vid.path) return `${baseUrl}/gradio_api/file=${vid.path}`;
     }
 
+    // String URL variants returned by custom Gradio API wrappers
+    if (typeof obj.video === "string" && (obj.video.startsWith("http") || obj.video.startsWith("data:"))) {
+      return obj.video;
+    }
+    if (typeof obj.video_url === "string" && obj.video_url.startsWith("http")) {
+      return obj.video_url;
+    }
+
     // Gradio FileData shape: { url, path }
     if (typeof obj.url === "string" && obj.url.startsWith("http")) return obj.url;
     if (typeof obj.path === "string" && obj.path) return `${baseUrl}/gradio_api/file=${obj.path}`;
@@ -121,6 +133,9 @@ async function callGradioSseVideo(
   );
 
   if (!startRes.ok) {
+    if (startRes.status === 503 || startRes.status === 429) {
+      throw new Error(FRIENDLY_BUSY_ERROR);
+    }
     throw new Error(`Wan 2.2 queue rejected (${startRes.status})`);
   }
 
@@ -158,7 +173,8 @@ async function callGradioSseVideo(
     }
     const joined = dataLines.join("\n").trim();
     if (eventName === "error") {
-      errDetail = joined || "ZeroGPU worker error";
+      const cleaned = joined && joined !== "null" && joined !== "{}" ? joined : "";
+      errDetail = cleaned || FRIENDLY_BUSY_ERROR;
     } else if (eventName === "complete" && joined) {
       try {
         parsedData = JSON.parse(joined);
@@ -259,6 +275,49 @@ async function runAotiLightningI2V(
   };
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Failed to encode image for Wan 2.2"));
+    };
+    reader.onerror = () => reject(new Error("Failed to read image blob"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function runPrithivFastI2V(
+  prompt: string,
+  imageBlob: Blob
+): Promise<Wan2VideoResult> {
+  const imageB64 = await blobToDataUrl(imageBlob);
+  const motionPrompt = `${prompt}, smooth cinematic camera motion, 24fps, ultra detailed`;
+
+  const remoteUrl = await callGradioSseVideo(
+    WAN2_PRITHIV_I2V_SPACE,
+    "generate_video",
+    [
+      imageB64,
+      motionPrompt,
+      6,
+      DEFAULT_NEGATIVE_PROMPT,
+      3.5,
+      1,
+      1,
+      42,
+      true,
+    ],
+    115000
+  );
+
+  const downloaded = await downloadVideoAsBlobUrl(remoteUrl);
+  return {
+    ...downloaded,
+    engine: "Wan 2.2 Fast (I2V)",
+  };
+}
+
 /**
  * Generates a real AI video clip using Wan 2.2 (TI2V-5B T2V & 14B Lightning I2V)
  * with automatic failover across public ZeroGPU Spaces.
@@ -275,14 +334,19 @@ export async function generateWan22Video({
     throw new Error("Please enter a prompt for Wan 2.2 video generation.");
   }
 
-  // Image-to-Video path: prefer Wan 2.2 14B Lightning (4-6 steps), fall back to TI2V-5B
+  // Image-to-Video path: AOTI 14B Lightning -> Prithiv Wan 2.2 Fast -> TI2V-5B
   if (imageBlob) {
     onStatus?.("Animating image with Wan 2.2 14B Lightning (I2V)...");
     try {
       return await runAotiLightningI2V(cleanPrompt, imageBlob);
     } catch {
-      onStatus?.("Switching to Wan 2.2 TI2V-5B backup worker...");
-      return await runOpenKingWan2(cleanPrompt, aspect, imageBlob);
+      onStatus?.("Switching to Wan 2.2 Fast backup worker...");
+      try {
+        return await runPrithivFastI2V(cleanPrompt, imageBlob);
+      } catch {
+        onStatus?.("Switching to Wan 2.2 TI2V-5B backup worker...");
+        return await runOpenKingWan2(cleanPrompt, aspect, imageBlob);
+      }
     }
   }
 
@@ -298,7 +362,7 @@ export async function generateWan22Video({
     onStatus?.("Generating FLUX keyframe for Wan 2.2 14B Lightning I2V...");
     const keyframeBlob = await fallbackImageGenerator();
     if (!keyframeBlob) {
-      throw t2vErr instanceof Error ? t2vErr : new Error("Wan 2.2 ZeroGPU workers are currently busy.");
+      throw t2vErr instanceof Error ? t2vErr : new Error(FRIENDLY_BUSY_ERROR);
     }
 
     const seedImageUrl = URL.createObjectURL(keyframeBlob);
@@ -306,9 +370,15 @@ export async function generateWan22Video({
     try {
       const res = await runAotiLightningI2V(cleanPrompt, keyframeBlob);
       return { ...res, seedImageUrl };
-    } catch (i2vErr) {
-      URL.revokeObjectURL(seedImageUrl);
-      throw i2vErr;
+    } catch {
+      onStatus?.("Switching to Wan 2.2 Fast backup worker...");
+      try {
+        const backupRes = await runPrithivFastI2V(cleanPrompt, keyframeBlob);
+        return { ...backupRes, seedImageUrl };
+      } catch (backupErr) {
+        URL.revokeObjectURL(seedImageUrl);
+        throw backupErr instanceof Error ? backupErr : new Error(FRIENDLY_BUSY_ERROR);
+      }
     }
   }
 }
