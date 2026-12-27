@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const isImageFlagship = tool === "ai-image-studio";
 
   const title = isVideoFlagship
-    ? "Free AI Video Generator (No Login, No Watermark) — 1-Prompt Reels & Cinema Studio"
+    ? "Free AI Video Generator (Wan 2.2, No Login, No Watermark) — Text/Image to .MP4 & Reels Studio"
     : isDeepSeekFlagship
     ? "Free DeepSeek R1 & Qwen 2.5 Coder Online (No Login, No API Key)"
     : isImageFlagship
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     : `${utility.name} — Free Online ${utility.category}`;
 
   const description = isVideoFlagship
-    ? "Generate complete multi-shot Reels, YouTube Shorts & Donghua / Seedance-style AI videos from 1 prompt for free. Automatic AI visuals, karaoke captions, synth audio, .SRT & .WebM export + Android APK."
+    ? "Generate real Wan 2.2 AI motion videos (.MP4 text-to-video & image-to-video) plus multi-shot Reels, YouTube Shorts & Donghua / Seedance-style AI videos from 1 prompt for free. Zero login, no watermark, voiceover, .SRT & Android APK."
     : `Run ${utility.name} securely in your browser on ${SITE_NAME}. ${utility.description} Zero sign-up, instant output.`;
 
   const canonicalUrl = `${SITE_URL}/tools/${category}/${tool}/`;
@@ -50,6 +50,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     keywords: isVideoFlagship
       ? [
           "free AI video generator",
+          "Wan 2.2 text to video free",
+          "Wan 2.2 image to video online",
+          "free AI mp4 video generator no watermark",
           "1 prompt AI video maker",
           "Seedance 2.5 free alternative",
           "free AI reels generator no watermark",
@@ -119,8 +122,8 @@ export default async function ToolPage({ params }: PageProps) {
           {
             "@type": "HowToStep",
             position: 3,
-            name: "Export Free .WebM Video & .SRT Captions",
-            text: "Click Generate Free Video, preview the 30fps multi-shot timeline, and download your watermark-free .WebM video and .SRT captions.",
+            name: "Export Free .MP4 / .WebM Video & .SRT Captions",
+            text: "Generate real Wan 2.2 AI motion (.MP4) or preview the 30fps multi-shot timeline and download your watermark-free .WebM video and .SRT captions.",
           },
         ],
       }
