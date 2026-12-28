@@ -71,6 +71,8 @@ export default function Footer() {
           <ul className="space-y-2.5 text-xs text-slate-500 dark:text-slate-400">
             <li><Link href="/tools/web3-motion/ai-video-studio/" className="hover:text-blue-500 transition-colors font-semibold text-cyan-400">AI Video Studio</Link></li>
             <li><Link href="/tools/developer/deepseek-reasoner/" className="hover:text-blue-500 transition-colors font-semibold text-blue-400">DeepSeek R1 &amp; Qwen</Link></li>
+            <li><a href="/sarkari-result-hindi/" className="hover:text-blue-500 transition-colors font-semibold text-amber-400">Sarkari Result Hindi</a></li>
+            <li><a href="https://apnasarkariresulthindi2026.blogspot.com/" target="_blank" rel="noopener noreferrer" className="hover:text-blue-500 transition-colors">Hindi Sarkari Blog</a></li>
             <li><Link href="/tools/web3-motion/" className="hover:text-blue-500 transition-colors">Web3 &amp; Motion</Link></li>
             <li><Link href="/tools/developer/" className="hover:text-blue-500 transition-colors">Developer Tools</Link></li>
             <li><Link href="/tools/text/" className="hover:text-blue-500 transition-colors">Text &amp; Hinglish</Link></li>
