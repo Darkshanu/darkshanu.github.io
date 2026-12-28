@@ -27,6 +27,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.6,
   }));
 
+  const sarkariPortalEntry: MetadataRoute.Sitemap[number] = {
+    url: `${SITE_URL}/sarkari-result-hindi/`,
+    lastModified: now,
+    changeFrequency: "daily",
+    priority: 0.96,
+  };
+
   const categoryEntries: MetadataRoute.Sitemap = categories.map((cat) => ({
     url: `${SITE_URL}/tools/${cat}/`,
     lastModified: now,
@@ -41,5 +48,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: tool.slug === "ai-video-studio" ? 0.98 : 0.85,
   }));
 
-  return [homeEntry, ...categoryEntries, ...toolEntries, ...staticPages];
+  return [homeEntry, sarkariPortalEntry, ...categoryEntries, ...toolEntries, ...staticPages];
 }
