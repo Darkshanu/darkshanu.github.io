@@ -215,6 +215,7 @@
     const title = document.getElementById("modalTitle");
     const body = document.getElementById("modalBody");
     const official = document.getElementById("modalOfficialLink");
+    const blogLink = document.getElementById("modalBlogLink");
     const saveBtn = document.getElementById("modalSaveBtn");
     const waShare = document.getElementById("modalWaShare");
 
@@ -223,6 +224,26 @@
     badge.textContent = catLabelMap[item.category] || item.org;
     title.textContent = item.title;
     official.href = item.officialUrl;
+
+    if (blogLink) {
+      const blogLabelMap = {
+        result: "Result",
+        "admit-card": "Admit Card",
+        "latest-job": "Latest Job",
+        "answer-key": "Answer Key",
+        syllabus: "Syllabus",
+        admission: "Admission",
+      };
+      if (item.isLivePost) {
+        blogLink.href = item.officialUrl;
+      } else if (blogLabelMap[item.category]) {
+        blogLink.href =
+          "https://apnasarkariresulthindi2026.blogspot.com/search/label/" +
+          encodeURIComponent(blogLabelMap[item.category]);
+      } else {
+        blogLink.href = "https://apnasarkariresulthindi2026.blogspot.com/";
+      }
+    }
 
     const stepsHtml =
       Array.isArray(item.steps) && item.steps.length
