@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>अपना सरकारी रिजल्ट हिंदी — Sarkari Result, Admit Card, Latest Jobs, Answer Key &amp; Syllabus</title>
+  <meta name="description" content="अपना सरकारी रिजल्ट हिंदी — SSC, UPSC, Railway RRB, बैंकिंग (IBPS/SBI), UP Police और NTA (NEET/JEE/CUET) के आधिकारिक रिजल्ट, एडमिट कार्ड, लेटेस्ट जॉब्स, आंसर की, सिलेबस, एज कैलकुलेटर और एडमिशन लिंक एक जगह।" />
+  <meta name="keywords" content="Sarkari Result Hindi, अपना सरकारी रिजल्ट, सरकारी नौकरी, Admit Card, Latest Jobs, Answer Key, Syllabus, SSC, UPSC, Railway RRB, NTA, UP Police, Age Calculator Hindi" />
+  <link rel="canonical" href="https://darkshanu.github.io/sarkari-result-hindi/" />
+  <meta property="og:title" content="अपना सरकारी रिजल्ट हिंदी — Apna Sarkari Result" />
+  <meta property="og:description" content="सरकारी नौकरी, रिजल्ट, एडमिट कार्ड, आंसर की, सिलेबस और एडमिशन के सभी आधिकारिक पोर्टल हिंदी में एक जगह।" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://darkshanu.github.io/sarkari-result-hindi/" />
+  <meta name="theme-color" content="#ab002b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "अपना सरकारी रिजल्ट हिंदी",
+    "url": "https://darkshanu.github.io/sarkari-result-hindi/",
+    "inLanguage": "hi",
+    "description": "सरकारी परीक्षा रिजल्ट, एडमिट कार्ड, लेटेस्ट जॉब्स, आंसर की, सिलेबस और आधिकारिक पोर्टल लिंक हिंदी में।"
+  }
+  </script>
+</head>
+<body>
+  <div class="sr-shell">
+    <!-- Classic Crimson Header -->
+    <header class="sr-header">
+      <div class="sr-header-inner">
+        <div class="sr-brand-wrap">
+          <h1 class="sr-title"><a href="./">अपना सरकारी रिजल्ट हिंदी</a></h1>
+          <p class="sr-subtitle">सरकारी नौकरी • रिजल्ट • एडमिट कार्ड • आंसर की • सिलेबस • एडमिशन</p>
+        </div>
+        <div class="sr-header-actions">
+          <button type="button" id="savedBtn" class="sr-icon-btn" title="सेव किए गए लिंक">
+            ★ सेव <span id="savedCount" class="sr-badge">0</span>
+          </button>
+          <button type="button" id="themeBtn" class="sr-icon-btn" title="डार्क / लाइट मोड बदलें">
+            🌙 थीम
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sticky Navy Navigation -->
+    <nav class="sr-nav" aria-label="मुख्य नेविगेशन">
+      <button type="button" class="sr-nav-btn active" data-filter="all">होम</button>
+      <button type="button" class="sr-nav-btn" data-filter="latest-job">लेटेस्ट जॉब्स</button>
+      <button type="button" class="sr-nav-btn" data-filter="admit-card">एडमिट कार्ड</button>
+      <button type="button" class="sr-nav-btn" data-filter="result">रिजल्ट</button>
+      <button type="button" class="sr-nav-btn" data-filter="answer-key">आंसर की</button>
+      <button type="button" class="sr-nav-btn" data-filter="syllabus">सिलेबस</button>
+      <button type="button" class="sr-nav-btn" data-filter="admission">एडमिशन</button>
+      <a class="sr-nav-link" href="#tools-section">स्टूडेंट टूल्स</a>
+    </nav>
+
+    <!-- Breaking Updates Ticker + Search -->
+    <div class="sr-topbar">
+      <div class="sr-ticker-wrap">
+        <span class="sr-ticker-badge">ताज़ा लिंक</span>
+        <div class="sr-ticker-track">
+          <div class="sr-ticker-inner" id="tickerInner"></div>
+        </div>
+      </div>
+      <div class="sr-search-box">
+        <input type="search" id="searchInput" placeholder="खोजें: SSC, Railway, UPSC, NEET, Police..." aria-label="खोजें" />
+        <button type="button" id="clearSearchBtn" hidden aria-label="खोज साफ करें">✕</button>
+      </div>
+    </div>
+
+    <main class="sr-main">
+      <!-- Intro Banner -->
+      <div class="sr-intro">
+        <span>★ भारत के सभी प्रमुख आधिकारिक सरकारी परीक्षा व भर्ती पोर्टल (.gov.in / .nic.in) के सीधे हिंदी लिंक ★</span>
+        <span id="bloggerSyncStatus" class="sr-sync-pill" hidden>● Blogger लाइव सिंक</span>
+      </div>
+
+      <!-- 8 Colorful Quick-Highlight Boxes -->
+      <section class="sr-quick-grid" id="quickGrid" aria-label="प्रमुख आधिकारिक पोर्टल"></section>
+
+      <!-- Live Search Status -->
+      <div id="filterStatus" class="sr-filter-status" hidden></div>
+
+      <!-- Classic 6 Category Boxes -->
+      <section class="sr-cat-grid" id="categoryGrid" aria-label="श्रेणी अनुसार सूची"></section>
+
+      <!-- Student Utility Tools Section -->
+      <section id="tools-section" class="sr-tools-section">
+        <h2 class="sr-section-heading">★ उपयोगी सरकारी परीक्षा टूल्स (मुफ़्त हिंदी)</h2>
+        <div class="sr-tools-grid">
+          <!-- Age Calculator -->
+          <div class="sr-tool-card">
+            <h3>🎂 आयु कैलकुलेटर (Age Calculator)</h3>
+            <p class="sr-tool-desc">भर्ती पात्रता के लिए अपनी सटीक उम्र (वर्ष, माह, दिन) निकालें।</p>
+            <div class="sr-form-row">
+              <label for="dobInput">जन्म तिथि (DOB)</label>
+              <input type="date" id="dobInput" />
+            </div>
+            <div class="sr-form-row">
+              <label for="asOfInput">किस तिथि तक गणना करें</label>
+              <input type="date" id="asOfInput" />
+            </div>
+            <button type="button" id="calcAgeBtn" class="sr-primary-btn">सटीक उम्र निकालें</button>
+            <div id="ageResult" class="sr-age-result" hidden></div>
+          </div>
+
+          <!-- Official Photo/Signature Size Quick Reference -->
+          <div class="sr-tool-card">
+            <h3>📸 फोटो व सिग्नेचर साइज गाइड</h3>
+            <p class="sr-tool-desc">मुख्य परीक्षाओं के सामान्य ऑनलाइन फॉर्म अपलोड मानक (हमेशा आधिकारिक नोटिफिकेशन से मिलान करें):</p>
+            <table class="sr-mini-table">
+              <thead>
+                <tr>
+                  <th>परीक्षा</th>
+                  <th>फोटो साइज</th>
+                  <th>हस्ताक्षर</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>SSC / CHSL / GD</td><td>लाइव फोटो / 20–50 KB</td><td>10–20 KB</td></tr>
+                <tr><td>UPSC (IAS/NDA/CDS)</td><td>20–300 KB (JPG)</td><td>20–300 KB (JPG)</td></tr>
+                <tr><td>Railway RRB</td><td>30–70 KB (JPG)</td><td>30–70 KB (JPG)</td></tr>
+                <tr><td>NTA (NEET/JEE/CUET)</td><td>10–200 KB (JPG)</td><td>4–30 KB (JPG)</td></tr>
+                <tr><td>IBPS / SBI Bank</td><td>20–50 KB (200×230)</td><td>10–20 KB (140×60)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Important Official Verification Links -->
+      <section class="sr-info-card">
+        <h2>जरूरी सरकारी दस्तावेज़ एवं सत्यापन पोर्टल</h2>
+        <div class="sr-chip-links">
+          <a href="https://www.digilocker.gov.in/" target="_blank" rel="noopener">DigiLocker</a>
+          <a href="https://uidai.gov.in/" target="_blank" rel="noopener">आधार पोर्टल (UIDAI)</a>
+          <a href="https://www.ncs.gov.in/" target="_blank" rel="noopener">National Career Service</a>
+          <a href="https://scholarships.gov.in/" target="_blank" rel="noopener">National Scholarship Portal</a>
+          <a href="https://employmentnews.gov.in/" target="_blank" rel="noopener">रोज़गार समाचार</a>
+          <a href="https://services.india.gov.in/" target="_blank" rel="noopener">India.gov.in सेवाएं</a>
+        </div>
+      </section>
+
+      <!-- About & Disclaimer -->
+      <section class="sr-info-card">
+        <h2>अपना सरकारी रिजल्ट हिंदी के बारे में</h2>
+        <p>यह वेबसाइट छात्रों और सरकारी नौकरी की तैयारी कर रहे युवाओं के लिए एक सरल, तेज़ और मोबाइल-फ्रेंडली हिंदी पोर्टल है। यहाँ SSC, UPSC, Railway RRB, बैंकिंग (IBPS/SBI), राज्य पुलिस और NTA परीक्षाओं के केवल प्रामाणिक आधिकारिक (.gov.in / .nic.in) लिंक और उपयोगी टूल्स दिए गए हैं।</p>
+        <p class="sr-disclaimer-note"><strong>अस्वीकरण (Disclaimer):</strong> यह एक स्वतंत्र सूचना पोर्टल है। इसका किसी सरकारी विभाग से सीधा संबंध नहीं है। फॉर्म भरने, शुल्क जमा करने या रिजल्ट की पुष्टि के लिए हमेशा संबंधित विभाग की आधिकारिक वेबसाइट पर जारी नोटिफिकेशन अवश्य देखें।</p>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="sr-footer">
+      <div class="sr-footer-links">
+        <a href="./">होम</a> •
+        <a href="https://apnasarkariresulthindi2026.blogspot.com/" target="_blank" rel="noopener">Blogger ब्लॉग</a> •
+        <a href="#tools-section">आयु कैलकुलेटर</a> •
+        <a href="https://darkshanu.github.io/" target="_blank" rel="noopener">Darkshanu Studio</a>
+      </div>
+      <p class="sr-copy">© 2026 अपना सरकारी रिजल्ट हिंदी • केवल आधिकारिक (.gov.in / .nic.in) लिंक</p>
+    </footer>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" class="sr-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="sr-modal-backdrop" data-close-modal="true"></div>
+    <div class="sr-modal-card">
+      <div class="sr-modal-head">
+        <div>
+          <span id="modalCatBadge" class="sr-modal-badge"></span>
+          <h2 id="modalTitle"></h2>
+        </div>
+        <button type="button" class="sr-close-btn" data-close-modal="true" aria-label="बंद करें">✕</button>
+      </div>
+      <div id="modalBody" class="sr-modal-body"></div>
+      <div class="sr-modal-foot">
+        <a id="modalOfficialLink" class="sr-primary-btn" target="_blank" rel="noopener">आधिकारिक वेबसाइट खोलें ↗</a>
+        <button type="button" id="modalSaveBtn" class="sr-secondary-btn">☆ सेव करें</button>
+        <a id="modalWaShare" class="sr-wa-btn" target="_blank" rel="noopener">WhatsApp शेयर</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Drawer Modal -->
+  <div id="savedModal" class="sr-modal" hidden role="dialog" aria-modal="true" aria-labelledby="savedModalTitle">
+    <div class="sr-modal-backdrop" data-close-saved="true"></div>
+    <div class="sr-modal-card">
+      <div class="sr-modal-head">
+        <h2 id="savedModalTitle">★ मेरी सेव की गई सूची</h2>
+        <button type="button" class="sr-close-btn" data-close-saved="true" aria-label="बंद करें">✕</button>
+      </div>
+      <div id="savedListBody" class="sr-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
