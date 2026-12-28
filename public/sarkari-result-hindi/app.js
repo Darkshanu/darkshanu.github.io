@@ -61,13 +61,16 @@
     if (l.includes("answer")) return "answer-key";
     if (l.includes("syllabus")) return "syllabus";
     if (l.includes("admission")) return "admission";
+    if (l.includes("yojana") || l.includes("scheme") || l.includes("ayushman") || l.includes("kamal")) return "yojana";
     return "latest-job";
   }
 
   function renderTicker() {
     const el = document.getElementById("tickerInner");
     if (!el) return;
-    const picks = allItems.filter((it) => it.highlight).slice(0, 8);
+    const yojanaPicks = allItems.filter((it) => it.highlight && it.category === "yojana");
+    const otherPicks = allItems.filter((it) => it.highlight && it.category !== "yojana");
+    const picks = yojanaPicks.concat(otherPicks).slice(0, 8);
     const list = picks.length ? picks : allItems.slice(0, 8);
     el.innerHTML = "";
     list.forEach((item) => {
@@ -82,7 +85,9 @@
   function renderQuickGrid() {
     const grid = document.getElementById("quickGrid");
     if (!grid) return;
-    const picks = allItems.filter((it) => it.highlight).slice(0, 8);
+    const yojanaPicks = allItems.filter((it) => it.highlight && it.category === "yojana");
+    const otherPicks = allItems.filter((it) => it.highlight && it.category !== "yojana");
+    const picks = yojanaPicks.concat(otherPicks).slice(0, 8);
     const fill = picks.length >= 8 ? picks : allItems.slice(0, 8);
     grid.innerHTML = "";
     fill.forEach((item, idx) => {
@@ -120,7 +125,8 @@
       totalMatches += items.length;
 
       const box = document.createElement("section");
-      box.className = "sr-cat-box" + (visibleCats.length === 1 ? " single-wide" : "");
+      const isWide = visibleCats.length === 1 || cat.id === "yojana";
+      box.className = "sr-cat-box" + (isWide ? " single-wide" : "");
 
       const head = document.createElement("div");
       head.className = "sr-cat-head";
@@ -363,50 +369,71 @@
     }
   }
 
-  // Optional live Blogger feed sync (pulls any posts from apnasarkariresulthindi2026.blogspot.com)
+  // Live Blogger feed sync via JSONP (avoids cross-origin CORS errors on GitHub Pages)
   function trySyncBloggerFeed() {
     const pill = document.getElementById("bloggerSyncStatus");
-    fetch(BLOGGER_FEED_URL)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        const entries = data && data.feed && Array.isArray(data.feed.entry) ? data.feed.entry : [];
-        if (!entries.length) return;
-        const existingTitles = new Set(allItems.map((i) => i.title.trim().toLowerCase()));
-        let added = 0;
+    const cbName = "__srBloggerFeedCb_" + Date.now();
+    const script = document.createElement("script");
+    let settled = false;
 
-        entries.forEach((entry, idx) => {
-          const title = entry.title && entry.title.$t ? entry.title.$t.trim() : "";
-          if (!title || existingTitles.has(title.toLowerCase())) return;
-          const altLink = Array.isArray(entry.link)
-            ? entry.link.find((l) => l.rel === "alternate")
-            : null;
-          if (!altLink || !altLink.href) return;
-          const firstTerm =
-            Array.isArray(entry.category) && entry.category[0] ? entry.category[0].term : "Job";
+    const cleanup = () => {
+      try {
+        delete window[cbName];
+      } catch {
+        window[cbName] = undefined;
+      }
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
 
-          allItems.unshift({
-            id: `blog-${idx}-${title.slice(0, 12)}`,
-            category: mapBloggerLabelToCategory(firstTerm),
-            org: "Blogger हिंदी",
-            title,
-            officialUrl: altLink.href,
-            highlight: false,
-            isLivePost: true,
-            summary: "अपना सरकारी रिजल्ट हिंदी ब्लॉग पर प्रकाशित गाइड लेख। पूरा विवरण पढ़ने के लिए नीचे आधिकारिक लिंक खोलें।",
-            steps: ["नीचे दिए गए लिंक पर क्लिक करके पूरा हिंदी लेख पढ़ें।"],
-            docs: [],
-          });
-          added += 1;
+    window[cbName] = function (data) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+
+      const entries = data && data.feed && Array.isArray(data.feed.entry) ? data.feed.entry : [];
+      if (!entries.length) return;
+      const existingTitles = new Set(allItems.map((i) => i.title.trim().toLowerCase()));
+      let added = 0;
+
+      entries.forEach((entry, idx) => {
+        const title = entry.title && entry.title.$t ? entry.title.$t.trim() : "";
+        if (!title || existingTitles.has(title.toLowerCase())) return;
+        const altLink = Array.isArray(entry.link)
+          ? entry.link.find((l) => l.rel === "alternate")
+          : null;
+        if (!altLink || !altLink.href) return;
+        const firstTerm =
+          Array.isArray(entry.category) && entry.category[0] ? entry.category[0].term : "Job";
+
+        allItems.unshift({
+          id: `blog-${idx}-${title.slice(0, 12)}`,
+          category: mapBloggerLabelToCategory(firstTerm),
+          org: "Blogger हिंदी",
+          title,
+          officialUrl: altLink.href,
+          highlight: false,
+          isLivePost: true,
+          summary: "अपना सरकारी रिजल्ट हिंदी ब्लॉग पर प्रकाशित गाइड लेख। पूरा विवरण पढ़ने के लिए नीचे आधिकारिक लिंक खोलें।",
+          steps: ["नीचे दिए गए लिंक पर क्लिक करके पूरा हिंदी लेख पढ़ें।"],
+          docs: [],
         });
-
-        if (added > 0) {
-          if (pill) pill.hidden = false;
-          renderCategories();
-        }
-      })
-      .catch(() => {
-        // Silent fallback — static portal works 100% standalone
+        added += 1;
       });
+
+      if (added > 0) {
+        if (pill) pill.hidden = false;
+        renderCategories();
+      }
+    };
+
+    script.src = BLOGGER_FEED_URL.replace("alt=json", "alt=json-in-script") + "&callback=" + cbName;
+    script.async = true;
+    script.onerror = function () {
+      if (settled) return;
+      settled = true;
+      cleanup();
+    };
+    document.head.appendChild(script);
   }
 
   function init() {
