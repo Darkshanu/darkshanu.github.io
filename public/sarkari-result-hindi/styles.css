@@ -250,7 +250,7 @@ input {
 
 .sr-search-box {
   position: relative;
-  flex: 0 1 300px;
+  flex: 0 1 335px;
   display: flex;
   align-items: center;
 }
@@ -389,6 +389,19 @@ input {
 
 .sr-cat-box.single-wide {
   grid-column: 1 / -1;
+}
+
+.sr-cat-box.single-wide .sr-cat-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 20px;
+  min-height: auto;
+}
+
+@media (max-width: 720px) {
+  .sr-cat-box.single-wide .sr-cat-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 .sr-cat-head {
