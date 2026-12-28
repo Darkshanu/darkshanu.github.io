@@ -1,3 +1,2 @@
 # Authorized Digital Sellers (ads.txt) for Darkshanu AI Studio
-# Once your Google AdSense site review is approved, uncomment and replace pub-0000000000000000 with your Publisher ID:
-# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+google.com, pub-4144988138241975, DIRECT, f08c47fec0942fa0
